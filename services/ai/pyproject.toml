@@ -1,0 +1,43 @@
+[project]
+name = "talentatalk-ai"
+version = "0.1.0"
+description = "TalentaTalk stateless AI inference service (gRPC)"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "google-genai>=3.11.1",
+    "grpcio>=1.86.1",
+    "grpcio-health-checking>=1.86.1",
+    "httpx>=0.29.0",
+    "protobuf>=7.37.0",
+    "pydantic-settings>=2.16.4",
+]
+
+[project.scripts]
+talentatalk-ai = "talentatalk_ai:main"
+
+[build-system]
+requires = ["uv_build>=0.13.7,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "grpcio-tools>=1.86.1",
+    "mypy>=2.5.0",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "ruff>=0.17.7",
+]
+
+[tool.ruff]
+line-length = 110
+target-version = "py313"
+extend-exclude = ["src/talentatalk_ai/proto"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "N", "ASYNC", "RUF"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
