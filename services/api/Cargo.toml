@@ -34,7 +34,7 @@ tonic = "0.14.11"
 tonic-health = "0.14.11"
 tonic-prost = "0.14.11"
 tower = "0.5.3"
-tower-http = { version = "0.7.1", features = ["trace", "cors", "request-id", "timeout", "util"] }
+tower-http = { version = "0.7.1", features = ["trace", "cors", "request-id", "timeout", "util", "set-header"] }
 tracing = "0.1.45"
 tracing-subscriber = { version = "0.3.24", features = ["json", "env-filter"] }
 utoipa = { version = "6.0.0", features = ["axum_extras", "uuid", "chrono"] }

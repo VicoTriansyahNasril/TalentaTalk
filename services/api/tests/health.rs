@@ -63,3 +63,40 @@ async fn ready_reports_unavailable_dependencies() {
         assert!(matches!(reason, "unavailable" | "timeout"), "{dep}: {reason}");
     }
 }
+
+#[tokio::test]
+async fn responses_carry_security_headers() {
+    let config = test_config();
+    let app = router(AppState::lazy(&config).unwrap(), &config);
+    let res = app
+        .oneshot(Request::get("/health").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    let h = res.headers();
+    assert_eq!(h["x-content-type-options"], "nosniff");
+    assert_eq!(h["x-frame-options"], "DENY");
+    assert_eq!(h["referrer-policy"], "no-referrer");
+    assert_eq!(h["cache-control"], "no-store");
+}
+
+#[test]
+fn config_debug_hides_secrets() {
+    let mut config = test_config();
+    config.database_url = "postgres://app:db-password-value@db/x".into();
+    config.migration_database_url = Some("postgres://owner:owner-password-value@db/x".into());
+    config.redis_url = "redis://:redis-password-value@cache:6379".into();
+    config.storage.secret_key = talentatalk_api::storage::Secret("s3-secret-value".into());
+    config.metrics_token = Some(talentatalk_api::storage::Secret("metrics-token-value".into()));
+    let debug = format!("{config:?}");
+    for secret in [
+        "db-password-value",
+        "owner-password-value",
+        "redis-password-value",
+        "s3-secret-value",
+        "metrics-token-value",
+        "PRIVATE KEY",
+    ] {
+        assert!(!debug.contains(secret), "{secret} leaked: {debug}");
+    }
+    assert!(debug.contains("db/x"), "non-secret parts stay readable: {debug}");
+}

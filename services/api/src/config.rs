@@ -5,7 +5,8 @@ use anyhow::{Context, Result, bail};
 use crate::storage::{Secret, StorageConfig, StorageProvider};
 
 /// Runtime configuration, read from environment variables (see `.env.example`).
-#[derive(Debug, Clone)]
+/// `Debug` redacts passwords in URLs and every key/token.
+#[derive(Clone)]
 pub struct Config {
     pub addr: SocketAddr,
     /// Runtime connection as the restricted role `talentatalk_app` (subject to RLS).
@@ -130,5 +131,44 @@ fn days_var(key: &str, default: u32) -> Result<u32> {
             .parse()
             .with_context(|| format!("{key} must be a number of days")),
         _ => Ok(default),
+    }
+}
+
+/// `scheme://user:***@host/...` — hides the password part of a connection URL.
+fn redact_url(url: &str) -> String {
+    match (url.find("://"), url.rfind('@')) {
+        (Some(scheme), Some(at)) if at > scheme + 3 => {
+            let userinfo = &url[scheme + 3..at];
+            let user = userinfo.split(':').next().unwrap_or("");
+            format!("{}{user}:***{}", &url[..scheme + 3], &url[at..])
+        }
+        _ => url.to_owned(),
+    }
+}
+
+impl std::fmt::Debug for Config {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Config")
+            .field("addr", &self.addr)
+            .field("database_url", &redact_url(&self.database_url))
+            .field(
+                "migration_database_url",
+                &self.migration_database_url.as_deref().map(redact_url),
+            )
+            .field("redis_url", &redact_url(&self.redis_url))
+            .field("ai_grpc_url", &self.ai_grpc_url)
+            .field("cors_origins", &self.cors_origins)
+            .field("migrate_on_start", &self.migrate_on_start)
+            .field("jwt_private_key_pem", &"***")
+            .field("jwt_public_key_pem", &"(public key)")
+            .field("cookie_secure", &self.cookie_secure)
+            .field("trust_proxy", &self.trust_proxy)
+            .field("redis_namespace", &self.redis_namespace)
+            .field("job_runner_enabled", &self.job_runner_enabled)
+            .field("job_concurrency", &self.job_concurrency)
+            .field("storage", &self.storage)
+            .field("retention", &self.retention)
+            .field("metrics_token", &self.metrics_token)
+            .finish()
     }
 }
