@@ -18,6 +18,8 @@ import '../features/practice/data/models.dart';
 import '../features/practice/presentation/category_items_page.dart';
 import '../features/practice/presentation/practice_home_page.dart';
 import '../features/practice/presentation/practice_item_page.dart';
+import '../features/profile/presentation/history_page.dart';
+import '../features/profile/presentation/profile_page.dart';
 import 'splash_page.dart';
 
 GoRouter createRouter(AuthBloc auth) => GoRouter(
@@ -46,6 +48,8 @@ GoRouter createRouter(AuthBloc auth) => GoRouter(
       path: '/exams/result/:id',
       builder: (context, state) => ExamResultPage(sessionId: state.pathParameters['id']!),
     ),
+    GoRoute(path: '/profile', builder: (context, state) => const ProfilePage()),
+    GoRoute(path: '/history', builder: (context, state) => const HistoryPage()),
     GoRoute(path: '/conversation', builder: (context, state) => const ConversationHomePage()),
     GoRoute(
       path: '/conversation/:id',

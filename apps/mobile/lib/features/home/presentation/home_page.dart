@@ -44,6 +44,12 @@ class HomeView extends StatelessWidget {
         appBar: AppBar(
           title: const Text('TalentaTalk'),
           actions: [
+            IconButton(
+              key: const Key('home-profile'),
+              tooltip: 'Profil',
+              onPressed: () => open(context, '/profile'),
+              icon: const Icon(Icons.account_circle),
+            ),
             TextButton(
               onPressed: () => context.read<AuthBloc>().add(const LogoutRequested()),
               child: const Text('Keluar'),
@@ -94,6 +100,13 @@ class HomeView extends StatelessWidget {
                         title: 'Riwayat ujian',
                         subtitle: 'Skor, fonem lemah, dan hasil pre-test.',
                         onTap: () => open(context, '/exams/history'),
+                      ),
+                      _ActionCard(
+                        key: const Key('home-activity'),
+                        icon: Icons.insights,
+                        title: 'Profil & riwayat',
+                        subtitle: 'Statistik, aktivitas harian, dan riwayat semua sesi.',
+                        onTap: () => open(context, '/profile'),
                       ),
                       _ActionCard(
                         key: const Key('home-conversation'),

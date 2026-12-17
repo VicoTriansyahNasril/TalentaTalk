@@ -6,6 +6,7 @@ import 'package:talentatalk_mobile/core/auth/session.dart';
 import 'package:talentatalk_mobile/features/auth/data/auth_repository.dart';
 import 'package:talentatalk_mobile/features/conversation/data/conversation_repository.dart';
 import 'package:talentatalk_mobile/features/exams/data/exam_repository.dart';
+import 'package:talentatalk_mobile/features/profile/data/progress_repository.dart';
 import 'package:talentatalk_mobile/features/practice/data/practice_repository.dart';
 import 'package:talentatalk_mobile/features/system/data/health_repository.dart';
 
@@ -38,6 +39,7 @@ void main() {
         practiceRepository: PracticeRepository(dioWith(RouteAdapter({}))),
         examRepository: ExamRepository(dioWith(RouteAdapter({}))),
         conversationRepository: ConversationRepository(dioWith(RouteAdapter({}))),
+        progressRepository: ProgressRepository(dioWith(RouteAdapter({}))),
       ),
     );
     await tester.pumpAndSettle();
@@ -59,6 +61,7 @@ void main() {
         practiceRepository: PracticeRepository(dioWith(adapter)),
         examRepository: ExamRepository(dioWith(adapter)),
         conversationRepository: ConversationRepository(dioWith(adapter)),
+        progressRepository: ProgressRepository(dioWith(adapter)),
         realtimeClient: realtime,
       ),
     );
@@ -100,6 +103,7 @@ void main() {
         practiceRepository: PracticeRepository(dioWith(adapter)),
         examRepository: ExamRepository(dioWith(adapter)),
         conversationRepository: ConversationRepository(dioWith(adapter)),
+        progressRepository: ProgressRepository(dioWith(adapter)),
       ),
     );
     await tester.pumpAndSettle();

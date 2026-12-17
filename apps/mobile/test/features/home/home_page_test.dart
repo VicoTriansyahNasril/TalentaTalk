@@ -27,7 +27,7 @@ Widget homeApp(String placement, {double scale = 1}) {
   final router = GoRouter(
     routes: [
       GoRoute(path: '/', builder: (_, _) => const HomePage()),
-      for (final path in ['/onboarding', '/exams', '/exams/history', '/practice', '/exams/session/:id'])
+      for (final path in ['/onboarding', '/exams', '/exams/history', '/practice', '/exams/session/:id', '/profile'])
         GoRoute(
           path: path,
           builder: (_, s) => Scaffold(appBar: AppBar(), body: Text('halaman ${s.uri.path}')),
@@ -100,6 +100,20 @@ void main() {
     expect(find.text('halaman /exams'), findsOneWidget);
   });
 
+  testWidgets('the profile button and card open the profile', (tester) async {
+    await tester.pumpWidget(homeApp(placementJson(status: 'skipped', level: 'beginner')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('home-profile')));
+    await tester.pumpAndSettle();
+    expect(find.text('halaman /profile'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('home-activity')));
+    await tester.tap(find.byKey(const Key('home-activity')));
+    await tester.pumpAndSettle();
+    expect(find.text('halaman /profile'), findsOneWidget);
+  });
+
   group('responsive and safe area', () {
     forEachDeviceAndScale('home with every placement state', (tester, device, scale) async {
       await useDevice(tester, device);
@@ -112,6 +126,7 @@ void main() {
         await tester.pumpWidget(homeApp(json, scale: scale));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
+        expectWithinSafeArea(tester, find.byKey(const Key('home-profile')), device);
         final title = find.byKey(const Key('placement-title'));
         await tester.ensureVisible(title);
         await tester.pumpAndSettle();
