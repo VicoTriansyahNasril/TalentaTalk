@@ -689,6 +689,322 @@
         ]
       }
     },
+    "/v1/conversations": {
+      "get": {
+        "tags": [
+          "conversation"
+        ],
+        "summary": "The caller's own conversations and interviews, newest first.",
+        "operationId": "list_conversations",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ConversationKind"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "Id of the last session of the previous page.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "1–100, default 20.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_ConversationSummary"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "conversation"
+        ],
+        "summary": "Starts a conversation on a catalog topic, or a mock interview on the organization's (else the\nglobal) interview questions. The first assistant message is a template (no AI call).",
+        "operationId": "start_conversation",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartConversation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationSession"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Topik tidak ada / pertanyaan wawancara belum tersedia",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/conversations/{id}": {
+      "get": {
+        "tags": [
+          "conversation"
+        ],
+        "summary": "One own session with all turns (and the report once completed).",
+        "operationId": "get_conversation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationSession"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/conversations/{id}/end": {
+      "post": {
+        "tags": [
+          "conversation"
+        ],
+        "summary": "Ends the session; the summary is produced in the background (`summarizing` → `completed`).\nIdempotent.",
+        "operationId": "end_conversation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationSession"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/conversations/{id}/turns": {
+      "post": {
+        "tags": [
+          "conversation"
+        ],
+        "summary": "Sends the talent's next message (typed `text` or recorded `audio`); answers 202 with the\nqueued turn. The reply arrives over `/v1/ws` (`conversation.*` events) and in the session.",
+        "operationId": "submit_conversation_turn",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitTurnForm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationTurn"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Sesi selesai, balasan belum selesai, atau batas giliran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/v1/exam-sessions": {
       "get": {
         "tags": [
@@ -3348,6 +3664,34 @@
           }
         ]
       }
+    },
+    "/v1/ws": {
+      "get": {
+        "tags": [
+          "realtime"
+        ],
+        "summary": "Realtime events of the signed-in user (WebSocket upgrade).",
+        "operationId": "open_realtime_socket",
+        "responses": {
+          "101": {
+            "description": "WebSocket; messages are `RealtimeEvent` JSON objects"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -3538,6 +3882,143 @@
           }
         }
       },
+      "ConversationKind": {
+        "type": "string",
+        "enum": [
+          "conversation",
+          "interview"
+        ]
+      },
+      "ConversationSession": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ConversationSummary"
+          },
+          {
+            "type": "object",
+            "required": [
+              "context",
+              "questions",
+              "turns"
+            ],
+            "properties": {
+              "context": {
+                "type": "string",
+                "description": "Topic description (conversation) or interview context."
+              },
+              "questions": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Interview questions in order (empty for conversations)."
+              },
+              "report": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/SessionReport",
+                    "description": "Only when `status` is `completed`."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "turns": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ConversationTurn"
+                },
+                "description": "Ordered by `seq`."
+              }
+            }
+          }
+        ]
+      },
+      "ConversationStatus": {
+        "type": "string",
+        "enum": [
+          "active",
+          "summarizing",
+          "completed"
+        ]
+      },
+      "ConversationSummary": {
+        "type": "object",
+        "description": "One conversation or interview without its turns (history rows).",
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "status",
+          "user_turns",
+          "started_at"
+        ],
+        "properties": {
+          "avg_wpm": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float",
+            "description": "Average words per minute of the spoken turns (set when completed)."
+          },
+          "completed_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "ended_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ConversationKind"
+          },
+          "level": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TopicLevel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ConversationStatus"
+          },
+          "title": {
+            "type": "string"
+          },
+          "topic_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "`null` for interviews and when the topic was deleted later."
+          },
+          "user_turns": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Messages sent by the talent."
+          }
+        }
+      },
       "ConversationTopic": {
         "type": "object",
         "required": [
@@ -3570,6 +4051,117 @@
           },
           "title": {
             "type": "string"
+          }
+        }
+      },
+      "ConversationTurn": {
+        "type": "object",
+        "description": "One message of a conversation. User turns carry WPM (spoken) and grammar feedback once replied.",
+        "required": [
+          "id",
+          "seq",
+          "role",
+          "status",
+          "text",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "duration_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Length of the recording."
+          },
+          "error_code": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TurnError"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "feedback": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Short comment on the user turn (from the grammar feedback)."
+          },
+          "grammar_issues": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/GrammarIssue"
+            }
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "input": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TurnInput",
+                "description": "User turns only."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "model_version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reply_to": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Assistant turns: the user turn they answer."
+          },
+          "role": {
+            "$ref": "#/components/schemas/TurnRole"
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int32",
+            "description": "1-based order within the session."
+          },
+          "speech_seconds": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TurnStatus"
+          },
+          "text": {
+            "type": "string",
+            "description": "Typed or transcribed text (empty while a recording waits for transcription)."
+          },
+          "wpm": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float",
+            "description": "Words per minute of a spoken turn."
           }
         }
       },
@@ -4080,6 +4672,26 @@
           }
         }
       },
+      "GrammarIssue": {
+        "type": "object",
+        "description": "One grammar problem in a user turn.",
+        "required": [
+          "excerpt",
+          "message",
+          "suggestion"
+        ],
+        "properties": {
+          "excerpt": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "suggestion": {
+            "type": "string"
+          }
+        }
+      },
       "Health": {
         "type": "object",
         "required": [
@@ -4371,6 +4983,100 @@
                 },
                 "target_text": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "Page_ConversationSummary": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "One conversation or interview without its turns (history rows).",
+              "required": [
+                "id",
+                "kind",
+                "title",
+                "status",
+                "user_turns",
+                "started_at"
+              ],
+              "properties": {
+                "avg_wpm": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "format": "float",
+                  "description": "Average words per minute of the spoken turns (set when completed)."
+                },
+                "completed_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "ended_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "kind": {
+                  "$ref": "#/components/schemas/ConversationKind"
+                },
+                "level": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/TopicLevel"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "started_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "status": {
+                  "$ref": "#/components/schemas/ConversationStatus"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "topic_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid",
+                  "description": "`null` for interviews and when the topic was deleted later."
+                },
+                "user_turns": {
+                  "type": "integer",
+                  "format": "int64",
+                  "description": "Messages sent by the talent."
                 }
               }
             }
@@ -4992,6 +5698,211 @@
           }
         }
       },
+      "RealtimeEvent": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "A pronunciation attempt (practice or exam answer) was scored or failed.",
+            "required": [
+              "attempt_id",
+              "status",
+              "type"
+            ],
+            "properties": {
+              "attempt_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "score": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "format": "float"
+              },
+              "status": {
+                "$ref": "#/components/schemas/AttemptStatus"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "attempt.updated"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "An exam or placement session finished scoring (re-read it for the result).",
+            "required": [
+              "session_id",
+              "type"
+            ],
+            "properties": {
+              "session_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "exam_session.completed"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A spoken user turn was transcribed.",
+            "required": [
+              "session_id",
+              "turn",
+              "type"
+            ],
+            "properties": {
+              "session_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "turn": {
+                "$ref": "#/components/schemas/ConversationTurn"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "conversation.transcript"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Next piece of the assistant reply to user turn `reply_to`.",
+            "required": [
+              "session_id",
+              "reply_to",
+              "delta",
+              "type"
+            ],
+            "properties": {
+              "delta": {
+                "type": "string"
+              },
+              "reply_to": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "session_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "conversation.delta"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The reply stream broke and will be retried: drop the partial text.",
+            "required": [
+              "session_id",
+              "reply_to",
+              "type"
+            ],
+            "properties": {
+              "reply_to": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "session_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "conversation.reset"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The reply is complete: the user turn (with feedback) and the stored assistant turn.",
+            "required": [
+              "session_id",
+              "user_turn",
+              "assistant_turn",
+              "type"
+            ],
+            "properties": {
+              "assistant_turn": {
+                "$ref": "#/components/schemas/ConversationTurn"
+              },
+              "session_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "conversation.reply"
+                ]
+              },
+              "user_turn": {
+                "$ref": "#/components/schemas/ConversationTurn"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The user turn failed for good (`turn.error_code`).",
+            "required": [
+              "session_id",
+              "turn",
+              "type"
+            ],
+            "properties": {
+              "session_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "turn": {
+                "$ref": "#/components/schemas/ConversationTurn"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "conversation.failed"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The session summary is ready.",
+            "required": [
+              "session_id",
+              "type"
+            ],
+            "properties": {
+              "session_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "conversation.completed"
+                ]
+              }
+            }
+          }
+        ]
+      },
       "RefreshRequest": {
         "type": "object",
         "properties": {
@@ -5059,6 +5970,85 @@
           "organization"
         ]
       },
+      "SessionFeedback": {
+        "type": "object",
+        "description": "LLM feedback on the whole session.",
+        "required": [
+          "comment",
+          "strengths",
+          "improvements",
+          "model_version"
+        ],
+        "properties": {
+          "comment": {
+            "type": "string"
+          },
+          "improvements": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "model_version": {
+            "type": "string"
+          },
+          "strengths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "SessionReport": {
+        "type": "object",
+        "description": "Summary stored when the session completes.",
+        "required": [
+          "user_turns",
+          "spoken_turns",
+          "grammar_issue_count",
+          "grammar_issues"
+        ],
+        "properties": {
+          "avg_wpm": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float"
+          },
+          "feedback": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SessionFeedback",
+                "description": "`null` when the AI could not produce feedback."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "grammar_issue_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "grammar_issues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GrammarIssue"
+            },
+            "description": "Newest first, at most 20."
+          },
+          "spoken_turns": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "user_turns": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "SessionStatus": {
         "type": "string",
         "enum": [
@@ -5066,6 +6056,25 @@
           "scoring",
           "completed"
         ]
+      },
+      "StartConversation": {
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/ConversationKind"
+          },
+          "topic_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Required for `conversation`."
+          }
+        }
       },
       "StartExam": {
         "type": "object",
@@ -5095,6 +6104,26 @@
             "type": "string",
             "format": "uuid",
             "description": "Pronunciation item from the catalog."
+          }
+        }
+      },
+      "SubmitTurnForm": {
+        "type": "object",
+        "properties": {
+          "audio": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "binary",
+            "description": "WAV, PCM 16-bit mono, 8–48 kHz, 0.3–60 s, at most 2 MB."
+          },
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Typed answer, 1–1000 characters. Send either `text` or `audio`."
           }
         }
       },
@@ -5203,6 +6232,40 @@
           "beginner",
           "intermediate",
           "advanced"
+        ]
+      },
+      "TurnError": {
+        "type": "string",
+        "description": "Why a user turn failed: unreadable audio, nothing spoken, AI down too long, repeated errors.",
+        "enum": [
+          "audio_invalid",
+          "no_speech",
+          "ai_unavailable",
+          "reply_failed"
+        ]
+      },
+      "TurnInput": {
+        "type": "string",
+        "enum": [
+          "text",
+          "audio"
+        ]
+      },
+      "TurnRole": {
+        "type": "string",
+        "enum": [
+          "user",
+          "assistant"
+        ]
+      },
+      "TurnStatus": {
+        "type": "string",
+        "description": "`queued`/`processing` = waiting for transcription and the reply; `done` = replied.",
+        "enum": [
+          "queued",
+          "processing",
+          "done",
+          "failed"
         ]
       },
       "UpdateConversationTopic": {

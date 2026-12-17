@@ -211,6 +211,84 @@ export interface paths {
         patch: operations["update_conversation_topic"];
         trace?: never;
     };
+    "/v1/conversations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The caller's own conversations and interviews, newest first. */
+        get: operations["list_conversations"];
+        put?: never;
+        /**
+         * Starts a conversation on a catalog topic, or a mock interview on the organization's (else the
+         *     global) interview questions. The first assistant message is a template (no AI call).
+         */
+        post: operations["start_conversation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/conversations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One own session with all turns (and the report once completed). */
+        get: operations["get_conversation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/conversations/{id}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ends the session; the summary is produced in the background (`summarizing` → `completed`).
+         *     Idempotent.
+         */
+        post: operations["end_conversation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/conversations/{id}/turns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sends the talent's next message (typed `text` or recorded `audio`); answers 202 with the
+         *     queued turn. The reply arrives over `/v1/ws` (`conversation.*` events) and in the session.
+         */
+        post: operations["submit_conversation_turn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/exam-sessions": {
         parameters: {
             query?: never;
@@ -863,6 +941,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/ws": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Realtime events of the signed-in user (WebSocket upgrade). */
+        get: operations["open_realtime_socket"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -929,6 +1024,49 @@ export interface components {
             error?: string | null;
             ok: boolean;
         };
+        /** @enum {string} */
+        ConversationKind: "conversation" | "interview";
+        ConversationSession: components["schemas"]["ConversationSummary"] & {
+            /** @description Topic description (conversation) or interview context. */
+            context: string;
+            /** @description Interview questions in order (empty for conversations). */
+            questions: string[];
+            report?: components["schemas"]["SessionReport"] | null;
+            /** @description Ordered by `seq`. */
+            turns: components["schemas"]["ConversationTurn"][];
+        };
+        /** @enum {string} */
+        ConversationStatus: "active" | "summarizing" | "completed";
+        /** @description One conversation or interview without its turns (history rows). */
+        ConversationSummary: {
+            /**
+             * Format: float
+             * @description Average words per minute of the spoken turns (set when completed).
+             */
+            avg_wpm?: number | null;
+            /** Format: date-time */
+            completed_at?: string | null;
+            /** Format: date-time */
+            ended_at?: string | null;
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["ConversationKind"];
+            level?: components["schemas"]["TopicLevel"] | null;
+            /** Format: date-time */
+            started_at: string;
+            status: components["schemas"]["ConversationStatus"];
+            title: string;
+            /**
+             * Format: uuid
+             * @description `null` for interviews and when the topic was deleted later.
+             */
+            topic_id?: string | null;
+            /**
+             * Format: int64
+             * @description Messages sent by the talent.
+             */
+            user_turns: number;
+        };
         ConversationTopic: {
             /** Format: date-time */
             created_at: string;
@@ -938,6 +1076,45 @@ export interface components {
             level: components["schemas"]["TopicLevel"];
             scope: components["schemas"]["Scope"];
             title: string;
+        };
+        /** @description One message of a conversation. User turns carry WPM (spoken) and grammar feedback once replied. */
+        ConversationTurn: {
+            /** Format: date-time */
+            created_at: string;
+            /**
+             * Format: int32
+             * @description Length of the recording.
+             */
+            duration_ms?: number | null;
+            error_code?: components["schemas"]["TurnError"] | null;
+            /** @description Short comment on the user turn (from the grammar feedback). */
+            feedback?: string | null;
+            grammar_issues?: components["schemas"]["GrammarIssue"][] | null;
+            /** Format: uuid */
+            id: string;
+            input?: components["schemas"]["TurnInput"] | null;
+            model_version?: string | null;
+            /**
+             * Format: uuid
+             * @description Assistant turns: the user turn they answer.
+             */
+            reply_to?: string | null;
+            role: components["schemas"]["TurnRole"];
+            /**
+             * Format: int32
+             * @description 1-based order within the session.
+             */
+            seq: number;
+            /** Format: float */
+            speech_seconds?: number | null;
+            status: components["schemas"]["TurnStatus"];
+            /** @description Typed or transcribed text (empty while a recording waits for transcription). */
+            text: string;
+            /**
+             * Format: float
+             * @description Words per minute of a spoken turn.
+             */
+            wpm?: number | null;
         };
         CreateConversationTopic: {
             description?: string | null;
@@ -1093,6 +1270,12 @@ export interface components {
             field: string;
             message: string;
         };
+        /** @description One grammar problem in a user turn. */
+        GrammarIssue: {
+            excerpt: string;
+            message: string;
+            suggestion: string;
+        };
         Health: {
             status: string;
             version: string;
@@ -1182,6 +1365,39 @@ export interface components {
                 status: components["schemas"]["AttemptStatus"];
                 target_ipa: string;
                 target_text: string;
+            }[];
+            /** Format: uuid */
+            next_cursor?: string | null;
+        };
+        Page_ConversationSummary: {
+            items: {
+                /**
+                 * Format: float
+                 * @description Average words per minute of the spoken turns (set when completed).
+                 */
+                avg_wpm?: number | null;
+                /** Format: date-time */
+                completed_at?: string | null;
+                /** Format: date-time */
+                ended_at?: string | null;
+                /** Format: uuid */
+                id: string;
+                kind: components["schemas"]["ConversationKind"];
+                level?: components["schemas"]["TopicLevel"] | null;
+                /** Format: date-time */
+                started_at: string;
+                status: components["schemas"]["ConversationStatus"];
+                title: string;
+                /**
+                 * Format: uuid
+                 * @description `null` for interviews and when the topic was deleted later.
+                 */
+                topic_id?: string | null;
+                /**
+                 * Format: int64
+                 * @description Messages sent by the talent.
+                 */
+                user_turns: number;
             }[];
             /** Format: uuid */
             next_cursor?: string | null;
@@ -1368,6 +1584,59 @@ export interface components {
             ready: boolean;
             redis: components["schemas"]["Check"];
         };
+        RealtimeEvent: {
+            /** Format: uuid */
+            attempt_id: string;
+            /** Format: float */
+            score?: number | null;
+            status: components["schemas"]["AttemptStatus"];
+            /** @enum {string} */
+            type: "attempt.updated";
+        } | {
+            /** Format: uuid */
+            session_id: string;
+            /** @enum {string} */
+            type: "exam_session.completed";
+        } | {
+            /** Format: uuid */
+            session_id: string;
+            turn: components["schemas"]["ConversationTurn"];
+            /** @enum {string} */
+            type: "conversation.transcript";
+        } | {
+            delta: string;
+            /** Format: uuid */
+            reply_to: string;
+            /** Format: uuid */
+            session_id: string;
+            /** @enum {string} */
+            type: "conversation.delta";
+        } | {
+            /** Format: uuid */
+            reply_to: string;
+            /** Format: uuid */
+            session_id: string;
+            /** @enum {string} */
+            type: "conversation.reset";
+        } | {
+            assistant_turn: components["schemas"]["ConversationTurn"];
+            /** Format: uuid */
+            session_id: string;
+            /** @enum {string} */
+            type: "conversation.reply";
+            user_turn: components["schemas"]["ConversationTurn"];
+        } | {
+            /** Format: uuid */
+            session_id: string;
+            turn: components["schemas"]["ConversationTurn"];
+            /** @enum {string} */
+            type: "conversation.failed";
+        } | {
+            /** Format: uuid */
+            session_id: string;
+            /** @enum {string} */
+            type: "conversation.completed";
+        };
         RefreshRequest: {
             /** @description Required for mobile clients; web clients use the `tt_refresh` cookie. */
             refresh_token?: string | null;
@@ -1393,8 +1662,37 @@ export interface components {
          * @enum {string}
          */
         Scope: "global" | "organization";
+        /** @description LLM feedback on the whole session. */
+        SessionFeedback: {
+            comment: string;
+            improvements: string[];
+            model_version: string;
+            strengths: string[];
+        };
+        /** @description Summary stored when the session completes. */
+        SessionReport: {
+            /** Format: float */
+            avg_wpm?: number | null;
+            feedback?: components["schemas"]["SessionFeedback"] | null;
+            /** Format: int32 */
+            grammar_issue_count: number;
+            /** @description Newest first, at most 20. */
+            grammar_issues: components["schemas"]["GrammarIssue"][];
+            /** Format: int32 */
+            spoken_turns: number;
+            /** Format: int32 */
+            user_turns: number;
+        };
         /** @enum {string} */
         SessionStatus: "in_progress" | "scoring" | "completed";
+        StartConversation: {
+            kind: components["schemas"]["ConversationKind"];
+            /**
+             * Format: uuid
+             * @description Required for `conversation`.
+             */
+            topic_id?: string | null;
+        };
         StartExam: {
             /** Format: uuid */
             exam_set_id: string;
@@ -1410,6 +1708,15 @@ export interface components {
              * @description Pronunciation item from the catalog.
              */
             item_id: string;
+        };
+        SubmitTurnForm: {
+            /**
+             * Format: binary
+             * @description WAV, PCM 16-bit mono, 8–48 kHz, 0.3–60 s, at most 2 MB.
+             */
+            audio?: string | null;
+            /** @description Typed answer, 1–1000 characters. Send either `text` or `audio`. */
+            text?: string | null;
         };
         TalentDetail: {
             active: boolean;
@@ -1448,6 +1755,20 @@ export interface components {
         };
         /** @enum {string} */
         TopicLevel: "beginner" | "intermediate" | "advanced";
+        /**
+         * @description Why a user turn failed: unreadable audio, nothing spoken, AI down too long, repeated errors.
+         * @enum {string}
+         */
+        TurnError: "audio_invalid" | "no_speech" | "ai_unavailable" | "reply_failed";
+        /** @enum {string} */
+        TurnInput: "text" | "audio";
+        /** @enum {string} */
+        TurnRole: "user" | "assistant";
+        /**
+         * @description `queued`/`processing` = waiting for transcription and the reply; `done` = replied.
+         * @enum {string}
+         */
+        TurnStatus: "queued" | "processing" | "done" | "failed";
         /** @description Omitted fields stay unchanged; an empty `description` clears it. */
         UpdateConversationTopic: {
             description?: string | null;
@@ -1943,6 +2264,219 @@ export interface operations {
                 };
             };
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_conversations: {
+        parameters: {
+            query?: {
+                kind?: components["schemas"]["ConversationKind"];
+                /** @description Id of the last session of the previous page. */
+                cursor?: string;
+                /** @description 1–100, default 20. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_ConversationSummary"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    start_conversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartConversation"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationSession"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Topik tidak ada / pertanyaan wawancara belum tersedia */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_conversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationSession"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    end_conversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationSession"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    submit_conversation_turn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["SubmitTurnForm"];
+            };
+        };
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationTurn"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Sesi selesai, balasan belum selesai, atau batas giliran */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3723,6 +4257,32 @@ export interface operations {
                 content?: never;
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    open_realtime_socket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description WebSocket; messages are `RealtimeEvent` JSON objects */
+            101: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
