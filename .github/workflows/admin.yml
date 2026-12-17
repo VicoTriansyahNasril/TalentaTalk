@@ -1,0 +1,29 @@
+name: admin
+on:
+  push:
+    branches: [main]
+    paths: ["apps/admin/**", "contracts/openapi.json", ".github/workflows/admin.yml"]
+  pull_request:
+    paths: ["apps/admin/**", "contracts/openapi.json", ".github/workflows/admin.yml"]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/admin
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/admin/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: API schema is up to date
+        run: |
+          npm run gen:api
+          git diff --exit-code src/api/schema.d.ts

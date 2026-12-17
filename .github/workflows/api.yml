@@ -1,0 +1,31 @@
+name: api
+on:
+  push:
+    branches: [main]
+    paths: ["services/api/**", "contracts/**", ".github/workflows/api.yml"]
+  pull_request:
+    paths: ["services/api/**", "contracts/**", ".github/workflows/api.yml"]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/api
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: arduino/setup-protoc@v3
+        with:
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: services/api
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets --locked -- -D warnings
+      - run: cargo test --locked
+      - name: OpenAPI contract is up to date
+        run: |
+          cargo run -q --locked -- export-openapi ../../contracts/openapi.json
+          git diff --exit-code ../../contracts/openapi.json
