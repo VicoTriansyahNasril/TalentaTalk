@@ -29,12 +29,43 @@
         }
       }
     },
+    "/metrics": {
+      "get": {
+        "tags": [
+          "system"
+        ],
+        "summary": "Queue gauges for monitoring (Prometheus text format).",
+        "operationId": "metrics",
+        "responses": {
+          "200": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token salah atau tidak ada"
+          },
+          "404": {
+            "description": "Metrics tidak diaktifkan"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/ready": {
       "get": {
         "tags": [
           "system"
         ],
-        "summary": "Readiness: database, Redis and the AI service are reachable.",
+        "summary": "Readiness: database, Redis, the AI service and object storage are reachable.",
         "operationId": "ready",
         "responses": {
           "200": {
@@ -3528,6 +3559,15 @@
                 }
               }
             }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -3560,6 +3600,15 @@
               }
             }
           },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "413": {
             "content": {
               "application/json": {
@@ -3574,6 +3623,15 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ImportReport"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -3707,6 +3765,15 @@
             }
           },
           "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
             "content": {
               "application/json": {
                 "schema": {
@@ -6520,7 +6587,8 @@
           "ready",
           "database",
           "redis",
-          "ai"
+          "ai",
+          "storage"
         ],
         "properties": {
           "ai": {
@@ -6534,6 +6602,10 @@
           },
           "redis": {
             "$ref": "#/components/schemas/Check"
+          },
+          "storage": {
+            "$ref": "#/components/schemas/Check",
+            "description": "Object storage for recordings."
           }
         }
       },
