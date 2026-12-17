@@ -1,19 +1,58 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:talentatalk_mobile/app/app.dart';
+import 'package:talentatalk_mobile/core/auth/session.dart';
+import 'package:talentatalk_mobile/features/auth/data/auth_repository.dart';
 import 'package:talentatalk_mobile/features/system/data/health_repository.dart';
+
+import 'support/fakes.dart';
 
 class _MockRepo extends Mock implements HealthRepository {}
 
 void main() {
-  testWidgets('home shows API status from health check', (tester) async {
-    final repo = _MockRepo();
-    when(() => repo.fetch()).thenAnswer((_) async => const ApiHealth(status: 'ok', version: '0.1.0'));
+  late _MockRepo health;
+  setUp(() {
+    health = _MockRepo();
+    when(() => health.fetch()).thenAnswer((_) async => const ApiHealth(status: 'ok', version: '0.1.0'));
+  });
 
-    await tester.pumpWidget(TalentaTalkApp(healthRepository: repo));
+  AuthRepository authWith(RouteAdapter adapter, MemoryTokenStorage storage) {
+    final dio = dioWith(adapter);
+    return AuthRepository(
+      authDio: dio,
+      session: Session(authDio: dio, storage: storage),
+    );
+  }
+
+  testWidgets('without a session the app opens on login', (tester) async {
+    await tester.pumpWidget(
+      TalentaTalkApp(healthRepository: health, authRepository: authWith(RouteAdapter({}), MemoryTokenStorage())),
+    );
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(FilledButton, 'Masuk'), findsOneWidget);
+  });
+
+  testWidgets('login leads home with greeting; logout returns to login', (tester) async {
+    final storage = MemoryTokenStorage();
+    final adapter = RouteAdapter({
+      'POST /v1/auth/login': (_) async => jsonBody(tokenJson()),
+      'POST /v1/auth/logout': (_) async => jsonBody('', 204),
+    });
+    await tester.pumpWidget(TalentaTalkApp(healthRepository: health, authRepository: authWith(adapter, storage)));
     await tester.pumpAndSettle();
 
-    expect(find.text('TalentaTalk'), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextFormField, 'Email'), 'sari@example.com');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Kata sandi'), 'rahasia123');
+    await tester.tap(find.widgetWithText(FilledButton, 'Masuk'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Halo, Sari'), findsOneWidget);
     expect(find.text('API online · v0.1.0'), findsOneWidget);
+
+    await tester.tap(find.text('Keluar'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(FilledButton, 'Masuk'), findsOneWidget);
+    expect(storage.token, isNull);
   });
 }
