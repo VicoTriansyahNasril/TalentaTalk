@@ -9,7 +9,8 @@ organised in organizations. Rebuild of a Flutter + React + FastAPI v1. Design so
 (`docs/superpowers/plans/2026-12-17-m2-materials.md`; DB-backed API tests and the E2E curl check pass).
 M3 (pronunciation scoring) done (`docs/superpowers/plans/2026-12-17-m3-pronunciation-scoring.md`).
 M4 (pre-test & exams) done (`docs/superpowers/plans/2026-12-17-m4-pretest-exams.md`).
-Next milestone: M5 (design doc §8).
+M5 (conversation & interview) done (`docs/superpowers/plans/2026-12-17-m5-conversation-interview.md`).
+Next milestone: M6 (design doc §8).
 
 ## Architecture
 - `apps/mobile` — Flutter talent app. Feature-first: `lib/features/<feature>/{data,presentation}`,
@@ -99,6 +100,18 @@ Next milestone: M5 (design doc §8).
   `scoring`) is called by the finish endpoint AND the score job; keep both. RLS on
   `exam_sessions`, `exam_answers`, `placement_tests` = owner only, like attempts. Placement set =
   exam set category `placement`/`pre-test`/`pretest`.
+- Conversations (M5, `src/conversation/`): `conversation_sessions`, `conversation_turns`,
+  `conversation_audio` have owner-only RLS like attempts. A user turn is answered by the
+  `conversation.reply` job (transcribe → stream reply → store assistant turn + feedback); the
+  assistant turn has a unique `reply_to`, so a retried job never answers twice. Only one pending
+  user turn per session (409). `end` enqueues `conversation.summary`, which waits (refunded
+  retries) until replies are done. The AI is the `conversation::ai::ConversationAi` trait (gRPC in
+  prod, `FakeConversationAi` in tests). Default AI providers are deterministic fakes
+  (`model_version` `fake-*` = "test mode" in the apps).
+- Realtime (`src/realtime/`): per-user Redis channel `{ns}:events:user:{uuid}`; publish only after
+  the DB commit, best effort (clients also poll). `GET /v1/ws` needs a Bearer header, sends
+  `{"type":"ready"}`, pings every 25 s and closes with 4001 when the token expires. Event shapes
+  are `realtime::RealtimeEvent` (in the OpenAPI schema); add variants, never change existing ones.
 - Flutter screens: SafeArea for notch/home indicator (bottom actions inside `SafeArea`), max
   content width (`lib/core/ui/layout.dart`) + two panes ≥ 700 px, no overflow up to text scale
   2.0. Every screen has device × text-scale widget tests via `test/support/devices.dart`

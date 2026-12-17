@@ -63,9 +63,9 @@ Admin views of talents' conversations (M6), history/statistics pages (M6), audio
 - Reply: deltas then one final `Feedback{grammar_issues, comment, model_version}`; provider errors → `UNAVAILABLE` (connection) / `INTERNAL`.
 - Summarize: `SummarizeRequest{kind, context, history, avg_wpm}` → `SummarizeResponse{comment, strengths[], improvements[], model_version}`.
 
-- [ ] **Step 1:** Tests: grammar rules (each rule + clean sentence has no issue), fake LLM determinism and interview next-question/closing behaviour, conversation service over an in-process server (streamed deltas join to the reply, feedback last, summarize fields, empty user text → INVALID_ARGUMENT), fake transcriber (silence → empty text, tone → words and WPM), whisper provider lazy (no import at build), settings defaults are `fake`.
-- [ ] **Step 2:** FAIL → implement → PASS; `uv run ruff check . && uv run ruff format --check .`.
-- [ ] **Step 3:** Commit `feat(ai): add fake LLM and transcriber with streaming conversation replies`.
+- [x] **Step 1:** Tests: grammar rules (each rule + clean sentence has no issue), fake LLM determinism and interview next-question/closing behaviour, conversation service over an in-process server (streamed deltas join to the reply, feedback last, summarize fields, empty user text → INVALID_ARGUMENT), fake transcriber (silence → empty text, tone → words and WPM), whisper provider lazy (no import at build), settings defaults are `fake`.
+- [x] **Step 2:** FAIL → implement → PASS; `uv run ruff check . && uv run ruff format --check .`.
+- [x] **Step 3:** Commit `feat(ai): add fake LLM and transcriber with streaming conversation replies`.
 
 ### Task 2: Conversation schema with RLS
 
@@ -77,7 +77,7 @@ Admin views of talents' conversations (M6), history/statistics pages (M6), audio
 - `conversation_audio(turn_id PK CASCADE, organization_id, user_id, mime_type, data bytea, created_at)`.
 - RLS: owner only (as `pronunciation_attempts`).
 
-- [ ] **Step 1:** `tests/rls.rs::conversation_rls_isolation` → FAIL → migration → PASS. **Step 2:** Commit `feat(api): add conversation session, turn and audio schema`.
+- [x] **Step 1:** `tests/rls.rs::conversation_rls_isolation` → FAIL → migration → PASS. **Step 2:** Commit `feat(api): add conversation session, turn and audio schema`.
 
 ### Task 3: Conversation AI seam (gRPC client)
 
@@ -85,8 +85,8 @@ Admin views of talents' conversations (M6), history/statistics pages (M6), audio
 
 **Interfaces:** `trait ConversationAi { transcribe(TranscribeInput) -> Transcript; reply(ReplyInput) -> BoxStream<ReplyEvent>; summarize(SummaryInput) -> SummaryOutput }` with errors as `ScoreError` (Unavailable / Rejected / Transient); `ReplyEvent::Delta(String) | Feedback(TurnFeedback)`; `GrpcConversationAi` with per-call timeouts (transcribe 30 s, reply 60 s, summarize 30 s).
 
-- [ ] **Step 1:** Tests: transcribe maps fields; reply yields deltas then feedback; summarize; `UNAVAILABLE`/`INVALID_ARGUMENT` mapping; a stream without feedback is `Transient`.
-- [ ] **Step 2:** FAIL → implement → PASS. **Step 3:** Commit `feat(api): add conversation AI client seam`.
+- [x] **Step 1:** Tests: transcribe maps fields; reply yields deltas then feedback; summarize; `UNAVAILABLE`/`INVALID_ARGUMENT` mapping; a stream without feedback is `Transient`.
+- [x] **Step 2:** FAIL → implement → PASS. **Step 3:** Commit `feat(api): add conversation AI client seam`.
 
 ### Task 4: Event bus and WebSocket
 
@@ -94,8 +94,8 @@ Admin views of talents' conversations (M6), history/statistics pages (M6), audio
 
 **Interfaces:** `realtime::publish(state, user, &Event)` (best effort); `Event` = tagged JSON (`type`): `attempt.updated{attempt_id,status,score}`, `exam_session.completed{session_id}`, `conversation.transcript{session_id,turn}`, `conversation.delta{session_id,reply_to,delta}`, `conversation.reset{session_id,reply_to}`, `conversation.reply{session_id,user_turn,assistant_turn}`, `conversation.failed{session_id,turn}`, `conversation.completed{session_id}`. `GET /v1/ws` → upgrade; server sends `{"type":"ready"}` first, pings every 25 s, closes 4001 at token expiry.
 
-- [ ] **Step 1:** Tests (real TCP server + tungstenite client): no token → 401; events published for user A reach A's socket and not B's; scoring an attempt with a socket open delivers `attempt.updated`; token expiry closes with 4001 (short-TTL token).
-- [ ] **Step 2:** FAIL → implement → PASS. **Step 3:** Commit `feat(api): push scoring events over a WebSocket`.
+- [x] **Step 1:** Tests (real TCP server + tungstenite client): no token → 401; events published for user A reach A's socket and not B's; scoring an attempt with a socket open delivers `attempt.updated`; token expiry closes with 4001 (short-TTL token).
+- [x] **Step 2:** FAIL → implement → PASS. **Step 3:** Commit `feat(api): push scoring events over a WebSocket`.
 
 ### Task 5: Conversation API and jobs
 
@@ -109,12 +109,12 @@ Admin views of talents' conversations (M6), history/statistics pages (M6), audio
 - `POST /v1/conversations/{id}/end` → 200 `ConversationSession` (idempotent; `summarizing` → `completed` by the job).
 - `ConversationSummary { id, kind, topic_id?, title, level?, status, user_turns, avg_wpm?, started_at, ended_at?, completed_at? }`; `ConversationSession = summary + context + questions + turns: Vec<ConversationTurn { id, seq, role, input?, status, text, reply_to?, wpm?, grammar_issues?, model_version?, error_code?, created_at }> + summary?: SessionReport { avg_wpm?, user_turns, spoken_turns, grammar_issue_count, grammar_issues (newest 20), feedback?: { comment, strengths, improvements, model_version } }`.
 
-- [ ] **Step 1:** Tests: `start_conversation_snapshots_topic`, `start_interview_uses_org_questions_then_global`, `interview_without_questions_is_404`, `platform_admin_cannot_converse`, `text_turn_gets_streamed_reply_and_feedback`, `audio_turn_is_transcribed_with_wpm`, `interview_asks_next_question_then_closes`, `turn_rules`, `reply_job_is_idempotent`, `reply_job_failures`, `end_produces_summary`, `end_without_ai_still_completes`, `other_users_session_is_not_found`, `history_lists_own_sessions`.
-- [ ] **Step 2:** FAIL → implement → PASS. **Step 3:** Commit `feat(api): add conversations and interviews with streamed replies and summaries`.
+- [x] **Step 1:** Tests: `start_conversation_snapshots_topic`, `start_interview_uses_org_questions_then_global`, `interview_without_questions_is_404`, `platform_admin_cannot_converse`, `text_turn_gets_streamed_reply_and_feedback`, `audio_turn_is_transcribed_with_wpm`, `interview_asks_next_question_then_closes`, `turn_rules`, `reply_job_is_idempotent`, `reply_job_failures`, `end_produces_summary`, `end_without_ai_still_completes`, `other_users_session_is_not_found`, `history_lists_own_sessions`.
+- [x] **Step 2:** FAIL → implement → PASS. **Step 3:** Commit `feat(api): add conversations and interviews with streamed replies and summaries`.
 
 ### Task 6: Contract regeneration
 
-- [ ] `just gen-api`; admin typecheck/lint/test/build stay green. Commit `chore: regenerate API contract for conversations and realtime`.
+- [x] `just gen-api`; admin typecheck/lint/test/build stay green. Commit `chore: regenerate API contract for conversations and realtime`.
 
 ### Task 7: Mobile realtime client and live scoring
 
@@ -122,8 +122,8 @@ Admin views of talents' conversations (M6), history/statistics pages (M6), audio
 
 **Interfaces:** `RealtimeClient` (abstract) with `Stream<RealtimeEvent> get events`, `connect()`, `close()`; `IoRealtimeClient` uses `dart:io` `WebSocket.connect(url, headers: {Authorization})`, reconnects with backoff (1→30 s) and a fresh token from `Session`; `RealtimeEvent.parse(json)`.
 
-- [ ] **Step 1:** Tests: event parsing; attempt cubit refreshes immediately on a matching `attempt.updated`; exam result cubit reloads on `exam_session.completed`; unrelated events are ignored.
-- [ ] **Step 2:** FAIL → implement → PASS. **Step 3:** Commit `feat(mobile): receive scoring results over a WebSocket`.
+- [x] **Step 1:** Tests: event parsing; attempt cubit refreshes immediately on a matching `attempt.updated`; exam result cubit reloads on `exam_session.completed`; unrelated events are ignored.
+- [x] **Step 2:** FAIL → implement → PASS. **Step 3:** Commit `feat(mobile): receive scoring results over a WebSocket`.
 
 ### Task 8: Mobile conversation and interview
 
@@ -134,13 +134,34 @@ Admin views of talents' conversations (M6), history/statistics pages (M6), audio
 - `ConversationCubit`: loads session, applies realtime events (`transcript`, `delta`, `reset`, `reply`, `failed`, `completed`), polls every 3 s while a reply is pending (fallback), records (auto-stop 60 s) and uploads, sends text, ends.
 - Pages: home with tabs "Topik" (filtered by the placement level, chip to change) and "Wawancara"; chat with bubbles (streaming assistant bubble, user bubble with WPM + grammar issues), bottom composer (text field + record button) inside `SafeArea` and above the keyboard; summary page (avg WPM, issues, feedback; "Mode uji" label for fake models). Two panes ≥ 700 px on the chat page (chat + session info/feedback).
 
-- [ ] **Step 1:** Tests: repository (multipart/text, parse session with turns and summary), cubit (send text → pending → delta → reply; reset clears partial; failed turn shows message; end → summarizing → completed), pages (topic list by level, interview start, chat composer, streaming bubble, summary), responsive group over all pages × devices × scales incl. keyboard open.
-- [ ] **Step 2:** FAIL → implement → PASS; `flutter analyze` clean. **Step 3:** Commit `feat(mobile): add conversation and interview practice with live replies`.
+- [x] **Step 1:** Tests: repository (multipart/text, parse session with turns and summary), cubit (send text → pending → delta → reply; reset clears partial; failed turn shows message; end → summarizing → completed), pages (topic list by level, interview start, chat composer, streaming bubble, summary), responsive group over all pages × devices × scales incl. keyboard open.
+- [x] **Step 2:** FAIL → implement → PASS; `flutter analyze` clean. **Step 3:** Commit `feat(mobile): add conversation and interview practice with live replies`.
 
 ### Task 9: Docs and end-to-end verification
 
 **Files:** `README.md`, `CLAUDE.md`, `services/ai/README.md`, this plan.
 
-- [ ] **Step 1:** Full suites (Rust fmt/clippy/test with 0 "skipped", pytest + ruff, admin tsc/oxlint/vitest/build, flutter analyze/test).
-- [ ] **Step 2:** E2E on a throwaway database: AI service (fake LLM/STT, heuristic scorer) + API (runner on) → talent opens `/v1/ws` (websocat-free: a small Python client) → start conversation → text turn → deltas + reply on the socket → audio turn → transcript with WPM → end → summary; interview with 2 questions → asks Q2 then closes; practice attempt → `attempt.updated` on the socket → drop the database.
-- [ ] **Step 3:** Commit `docs: document M5 conversation and interview`, push once, confirm CI.
+- [x] **Step 1:** Full suites (Rust fmt/clippy/test with 0 "skipped", pytest + ruff, admin tsc/oxlint/vitest/build, flutter analyze/test).
+- [x] **Step 2:** E2E on a throwaway database: AI service (fake LLM/STT, heuristic scorer) + API (runner on) → talent opens `/v1/ws` (websocat-free: a small Python client) → start conversation → text turn → deltas + reply on the socket → audio turn → transcript with WPM → end → summary; interview with 2 questions → asks Q2 then closes; practice attempt → `attempt.updated` on the socket → drop the database.
+- [x] **Step 3:** Commit `docs: document M5 conversation and interview`, push once, confirm CI.
+
+## Implementation notes
+
+- Conversation gRPC client tests live in `services/api/tests/conversation_grpc.rs` (not
+  `scoring_grpc.rs`); the turn endpoint and its limits are in `src/conversation/submit.rs`.
+- The realtime event enum is `realtime::RealtimeEvent` (re-exported as `realtime::Event`) and is
+  part of the OpenAPI schema so clients can see every shape.
+- Mobile got a `ConflictFailure` (409) next to the other `PracticeFailure`s; the chat cubit
+  re-reads the session on 409 instead of showing stale state.
+- Chat layout: on narrow app bars the "Mode uji" chip becomes an icon with a tooltip; the composer
+  sits in a height-capped scroll view so it stays usable in landscape with the keyboard open, and
+  its hint is one line.
+- `end_produces_summary` accepts both orderings of the reply and summary jobs (they can be claimed
+  in the same batch); the summary job refunds its retry while replies are pending.
+- E2E (throwaway database, role `tt_test_app`, fake LLM/STT, heuristic scorer, Python WebSocket
+  client): text turn → 12 deltas joined to the reply + grammar issue; audio turn → transcript
+  event + WPM 140; end → summary (2 turns, avg WPM, feedback); interview with 2 questions → 2
+  replies + summary; history lists both; practice attempt → `attempt.updated`; org admin gets
+  404 for the talent's session. Database dropped afterwards.
+- `.env.example` was not touched (agents may not read `.env*` files); the new AI variables are
+  documented in `README.md` and `services/ai/README.md` and all default to the fakes.

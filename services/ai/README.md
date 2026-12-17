@@ -45,3 +45,17 @@ inventaris IPA gruut; IPA materi sebaiknya memakai simbol yang sama (mis. `ɹ`, 
 Ekspor ONNX (desain §5.1) adalah optimasi berikutnya di balik antarmuka `PhonemeRecognizer` yang sama.
 
 Variabel lain: `HEURISTIC_SILENCE_RMS` (default 500, ambang energi provider heuristik).
+
+## Percakapan & transkripsi (`ai.v1.Conversation`)
+
+`Transcribe` (rekaman → teks + durasi bicara + WPM), `Reply` (stream balasan; riwayat lengkap
+dikirim pemanggil, service tetap stateless) dan `Summarize` (ringkasan sesi). Prompt berversi
+(`PROMPT_VERSION = conv-v1`, `src/talentatalk_ai/conversation/prompts.py`). Tata bahasa dicek
+dengan aturan deterministik (`conversation/grammar.py`) ditambah keluaran LLM.
+
+| Variabel | Nilai | Keterangan |
+|---|---|---|
+| `LLM_PROVIDER` | `fake` (default), `ollama`, `gemini` | `fake` = balasan templat deterministik, `model_version = fake-llm-v1/…` (**mode uji**). Ollama/Gemini untuk JSON percakapan belum disambungkan (setelah M7). |
+| `FAKE_LLM_DELAY_MS` | default 40 | jeda antar potongan stream dari provider `fake` |
+| `SPEECH_PROVIDER` | `fake` (default), `whisper` | `fake` mengukur durasi bicara dari energi audio dan mengisi teks placeholder (`fake-stt-v1`). `whisper` = faster-whisper, extra opsional (`uv sync --extra whisper`, model diunduh saat start; belum dijalankan di repo ini). |
+| `WHISPER_MODEL`, `WHISPER_DEVICE` | `small`, `cpu` | hanya untuk `whisper` |

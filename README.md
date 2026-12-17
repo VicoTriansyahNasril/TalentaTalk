@@ -89,6 +89,30 @@ Variabel environment baru: API `JOB_RUNNER_ENABLED` (default `true`), `JOB_CONCU
 4. **Riwayat ujian** (`GET /v1/exam-sessions`) memuat semua ujian dan pre-test; status pre-test
    ada di `GET /v1/placement`. Rincian keputusan: `docs/superpowers/plans/2026-12-17-m4-pretest-exams.md`.
 
+### Percakapan & wawancara (M5)
+
+1. Kartu **Percakapan & Wawancara** di beranda membuka daftar topik (difilter sesuai level
+   pre-test, bisa diganti "Semua") dan kartu **Simulasi wawancara**.
+2. Talenta menjawab dengan mengetik atau **merekam** (maks. 60 detik, WAV). Giliran diunggah ke
+   `POST /v1/conversations/{id}/turns`; job `conversation.reply` mentranskripsi rekaman, lalu
+   balasan AI dialirkan kata demi kata lewat WebSocket `GET /v1/ws` (header `Authorization:
+   Bearer …`). Tiap jawaban mendapat catatan tata bahasa dan, untuk rekaman, kecepatan bicara
+   (kata/menit). Satu giliran menunggu balasan sebelumnya; maks. 20 giliran per sesi.
+3. Wawancara memakai pertanyaan aktif milik organisasi (kalau kosong, pertanyaan global), maks. 5.
+4. **Akhiri** → job `conversation.summary` membuat ringkasan: rata-rata WPM, catatan tata bahasa,
+   kekuatan dan saran. Riwayat ada di `GET /v1/conversations`.
+5. WebSocket yang sama mengirim hasil penilaian latihan (`attempt.updated`) dan ujian
+   (`exam_session.completed`); aplikasi tetap melakukan polling cadangan bila koneksi putus.
+
+Penyedia AI default adalah **placeholder deterministik** (`LLM_PROVIDER=fake`,
+`SPEECH_PROVIDER=fake`): balasan, transkrip, dan umpan baliknya bukan hasil model sungguhan dan
+ditandai **Mode uji** di aplikasi. Ollama/Gemini dan Whisper disambungkan setelah M7.
+
+Variabel environment baru (service AI): `LLM_PROVIDER` (`fake`/`ollama`/`gemini`, default `fake`),
+`FAKE_LLM_DELAY_MS` (default 40), `SPEECH_PROVIDER` (`fake`/`whisper`, default `fake`),
+`WHISPER_MODEL`, `WHISPER_DEVICE`. Rincian keputusan:
+`docs/superpowers/plans/2026-12-17-m5-conversation-interview.md`.
+
 Tampilan mobile aman untuk notch/Dynamic Island, home indicator, dan gesture bar; responsif dari
 ponsel 320×568 hingga tablet 1024 px (dua kolom mulai 700 px), potret dan lanskap, ukuran teks
 hingga 2×. Dashboard admin bisa dipakai dari lebar 360 px (navigasi lewat tombol menu, dialog
@@ -113,5 +137,10 @@ layar penuh, tabel bisa digeser ke samping).
   dari set ujian M2 (dinilai lewat pipeline M3), hasil dengan analisis fonem lemah dan riwayat,
   plus audit safe area/responsif seluruh layar mobile dan halaman admin. Tes integrasi API,
   tes Flutter dan Vitest, serta uji end-to-end (API + AI heuristik) lulus.
+- **M5 (percakapan & wawancara)** selesai: sesi percakapan per topik dan simulasi wawancara
+  (teks atau rekaman), balasan AI yang dialirkan lewat WebSocket, umpan balik tata bahasa dan WPM
+  per giliran, ringkasan akhir sesi, serta hasil penilaian latihan/ujian secara realtime. Penyedia
+  LLM dan STT masih placeholder (mode uji). Tes integrasi API, pytest, tes Flutter dan Vitest,
+  serta uji end-to-end (API + AI placeholder + WebSocket) lulus.
 
 Tahapan berikutnya ada di dokumen desain §8.
