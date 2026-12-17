@@ -73,6 +73,27 @@ Variabel environment baru: API `JOB_RUNNER_ENABLED` (default `true`), `JOB_CONCU
 (default `4`); AI `SCORER_PROVIDER` (`heuristic`/`wav2vec2`), `WAV2VEC2_MODEL`, `WAV2VEC2_DEVICE`,
 `HEURISTIC_SILENCE_RMS`.
 
+### Pre-test & ujian (M4)
+
+1. Setelah login pertama, aplikasi membuka **onboarding**: talenta bisa **Mulai pre-test** atau
+   **Lewati dulu** (level awal `pemula`). Pre-test memakai set ujian berkategori `placement` /
+   `pre-test` (milik organisasi lebih dulu, lalu global); tanpa set itu, onboarding tidak muncul
+   dan beranda menampilkan "Pre-test belum tersedia".
+2. Ujian dan pre-test berjalan per kalimat: tekan **Rekam**, bacakan, **Berhenti** → jawaban
+   diunggah ke `POST /v1/exam-sessions/{id}/answers/{posisi}` dan dinilai oleh pipeline M3 di
+   belakang layar; talenta langsung lanjut ke kalimat berikutnya (bisa rekam ulang).
+3. **Selesai** (`POST …/finish`): kalimat yang dilewati bernilai 0, jawaban yang gagal dinilai
+   tidak dihitung. Halaman hasil menunggu sampai semua jawaban dinilai, lalu menampilkan skor,
+   level awal (pre-test: < 50 pemula, < 75 menengah, selain itu mahir), fonem yang paling sering
+   salah, dan umpan balik per kalimat.
+4. **Riwayat ujian** (`GET /v1/exam-sessions`) memuat semua ujian dan pre-test; status pre-test
+   ada di `GET /v1/placement`. Rincian keputusan: `docs/superpowers/plans/2026-12-17-m4-pretest-exams.md`.
+
+Tampilan mobile aman untuk notch/Dynamic Island, home indicator, dan gesture bar; responsif dari
+ponsel 320×568 hingga tablet 1024 px (dua kolom mulai 700 px), potret dan lanskap, ukuran teks
+hingga 2×. Dashboard admin bisa dipakai dari lebar 360 px (navigasi lewat tombol menu, dialog
+layar penuh, tabel bisa digeser ke samping).
+
 ## Status
 
 - **M0 (fondasi)** selesai: kerangka keempat bagian, health check, kontrak awal, dan CI.
@@ -88,5 +109,9 @@ Variabel environment baru: API `JOB_RUNNER_ENABLED` (default `true`), `JOB_CONCU
   default, Wav2Vec2 opsional), dan alur latihan fonem/kata/kalimat di aplikasi mobile (aman untuk
   notch/home indicator, responsif ponsel kecil hingga tablet). Tes integrasi API, pytest, tes
   Flutter, dan uji end-to-end (API + AI) lulus.
+- **M4 (pre-test & ujian)** selesai: onboarding dengan pre-test penentu level awal, sesi ujian
+  dari set ujian M2 (dinilai lewat pipeline M3), hasil dengan analisis fonem lemah dan riwayat,
+  plus audit safe area/responsif seluruh layar mobile dan halaman admin. Tes integrasi API,
+  tes Flutter dan Vitest, serta uji end-to-end (API + AI heuristik) lulus.
 
 Tahapan berikutnya ada di dokumen desain §8.

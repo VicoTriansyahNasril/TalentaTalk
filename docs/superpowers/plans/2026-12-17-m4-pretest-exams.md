@@ -1,6 +1,6 @@
 # M4 Pre-test & Ujian — Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** A talent is onboarded with a placement pre-test that sets a starting level, can take pronunciation exams built from the M2 exam sets (record every sentence, finish, get a result), and sees per-item scores, per-phoneme weaknesses and the history of all sessions. Owner requirement in the same milestone: every Flutter screen (M1–M4) is safe-area aware and responsive (small phone → tablet, portrait/landscape, text scale up to 2.0) with widget tests, and the React admin works from 360 px to desktop.
 
@@ -35,6 +35,22 @@
 9. **Responsive helpers are shared test code**: `test/support/devices.dart` (device presets, `useDevice`, `textScales`, `expectWithinSafeArea`) replaces the private helpers in the M3 practice test.
 10. **No WebSocket** (M5) — the result page polls `GET /v1/exam-sessions/{id}` every 2 s for up to 3 min.
 
+## Implementation notes (recorded after the build)
+
+- `ApiError::NotFoundDetail(String)` was added so `POST /v1/placement/start` can explain its 404
+  ("Pre-test belum tersedia"); the plain `NotFound` stays detail-less.
+- Mobile responsive audit findings: the splash had no label or safe area, home had no width cap
+  and its action list did not adapt; login already scrolled with the keyboard (now covered by
+  tests). Practice home/category lists are now tested on every device too. Home action cards
+  stack their icon above the text on narrow screens at large text, and two-column grids fall back
+  to one column above text scale 1.5 so no card is taller than a landscape phone screen.
+- Admin audit findings: permanent drawer took 232 of 360 px, dialogs were cramped, the
+  organization header and button rows did not wrap, the pronunciation dialog's field row did not
+  stack, tables squeezed their columns. Fixed as listed in Task 7.
+- E2E smoke (`/tmp` script, not committed): real API + heuristic AI on a throwaway database —
+  pre-test 3 answers → `advanced` (85.2), exam with one skipped sentence → 47.6 with weak
+  phonemes, 404/409 paths, history and practice-history separation; database dropped afterwards.
+
 ## Out of scope (M5+)
 
 Admin views of talents' exam results and analytics (M6), aggregated weaknesses across sessions and practice recommendations (§6.2 later improvements), timed exams, exam randomization, WebSocket push, recording playback.
@@ -63,8 +79,8 @@ Admin views of talents' exam results and analytics (M6), aggregated weaknesses a
 - `placement_tests(id, organization_id, user_id, session_id UNIQUE NULL → exam_sessions CASCADE, status completed|skipped, score NULL, level NOT NULL, created_at)`; `(status = 'skipped') = (session_id IS NULL)`; index `(organization_id, user_id, id DESC)`.
 - RLS policy on the three tables: own org and own user.
 
-- [ ] **Step 1:** `tests/rls.rs::exam_rls_isolation`: owner seeds sessions/answers/placements for T1, T2 (org A) and T3 (org B); as T1: sees only own rows in all three tables, cannot update T2's session, cannot insert rows for T2 or org B.
-- [ ] **Step 2:** FAIL → write migration → PASS. **Step 3:** Commit `feat(api): add exam session, answer and placement schema`.
+- [x] **Step 1:** `tests/rls.rs::exam_rls_isolation`: owner seeds sessions/answers/placements for T1, T2 (org A) and T3 (org B); as T1: sees only own rows in all three tables, cannot update T2's session, cannot insert rows for T2 or org B.
+- [x] **Step 2:** FAIL → write migration → PASS. **Step 3:** Commit `feat(api): add exam session, answer and placement schema`.
 
 ### Task 2: Exam session API
 
@@ -81,9 +97,9 @@ Admin views of talents' exam results and analytics (M6), aggregated weaknesses a
 - `ExamSessionSummary { id, exam_set_id?, purpose, title, category, status, item_count, answered_count, score?, level?, started_at, finished_at?, completed_at? }`; `ExamSession = summary + answers: Vec<ExamAnswer { position, sentence, ipa, outcome: unanswered|pending|scored|failed, attempt?: Attempt }> + result?: ExamResult { score?, level?, scored, skipped, failed, weak_phonemes: Vec<WeakPhoneme { phoneme, errors, occurrences, error_rate }> }` (`result` only when completed).
 - `result::compute(answers) -> Computed` and `result::weak_phonemes(...)` are pure (unit tests).
 
-- [ ] **Step 1:** Unit tests (`result.rs`): `score_skips_failed_and_counts_unanswered_as_zero`, `all_failed_has_no_score`, `weak_phonemes_rank_by_error_rate`, `level_thresholds`.
-- [ ] **Step 2:** Integration tests: `start_snapshots_items_and_resumes`, `inactive_empty_or_foreign_set_is_not_found`, `platform_admin_cannot_take_exams`, `answer_queues_attempt_and_links_it`, `answer_validates_position_audio_and_status`, `finish_waits_for_scoring_then_completes`, `failed_answers_are_left_out_of_the_score`, `finish_without_answers_completes_with_zero`, `finalize_is_idempotent`, `session_survives_set_edits`, `other_users_session_is_not_found`, `history_lists_own_sessions`, `practice_history_excludes_exam_attempts`.
-- [ ] **Step 3:** FAIL → implement → PASS. **Step 4:** Commit `feat(api): add exam sessions with scoring through the attempt pipeline`.
+- [x] **Step 1:** Unit tests (`result.rs`): `score_skips_failed_and_counts_unanswered_as_zero`, `all_failed_has_no_score`, `weak_phonemes_rank_by_error_rate`, `level_thresholds`.
+- [x] **Step 2:** Integration tests: `start_snapshots_items_and_resumes`, `inactive_empty_or_foreign_set_is_not_found`, `platform_admin_cannot_take_exams`, `answer_queues_attempt_and_links_it`, `answer_validates_position_audio_and_status`, `finish_waits_for_scoring_then_completes`, `failed_answers_are_left_out_of_the_score`, `finish_without_answers_completes_with_zero`, `finalize_is_idempotent`, `session_survives_set_edits`, `other_users_session_is_not_found`, `history_lists_own_sessions`, `practice_history_excludes_exam_attempts`.
+- [x] **Step 3:** FAIL → implement → PASS. **Step 4:** Commit `feat(api): add exam sessions with scoring through the attempt pipeline`.
 
 ### Task 3: Placement pre-test API
 
@@ -97,13 +113,13 @@ Admin views of talents' exam results and analytics (M6), aggregated weaknesses a
 - `POST /v1/placement/skip` → 200 `PlacementStatus`; 409 when a completed placement exists; idempotent when already skipped.
 - Finalizing a placement session inserts `placement_tests` (completed, score, level) when the score is not null.
 
-- [ ] **Step 1:** Tests: `status_is_none_until_taken`, `start_prefers_org_set_over_global`, `start_without_placement_set_is_404`, `completed_placement_sets_level`, `skip_records_beginner_and_is_rejected_after_completion`, `retake_uses_newest_result`, `exam_list_hides_nothing_but_purpose_filter_works`.
-- [ ] **Step 2:** FAIL → implement → PASS. **Step 3:** Commit `feat(api): add placement pre-test with starting level`.
+- [x] **Step 1:** Tests: `status_is_none_until_taken`, `start_prefers_org_set_over_global`, `start_without_placement_set_is_404`, `completed_placement_sets_level` (also the `purpose=placement` history filter), `skip_records_beginner_and_is_rejected_after_completion`, `retake_uses_newest_result`, `unscorable_placement_records_no_level`.
+- [x] **Step 2:** FAIL → implement → PASS. **Step 3:** Commit `feat(api): add placement pre-test with starting level`.
 
 ### Task 4: Contract regeneration
 
-- [ ] **Step 1:** `just gen-api`; only `contracts/openapi.json` + `apps/admin/src/api/schema.d.ts` change; admin typecheck/lint/test/build stay green.
-- [ ] **Step 2:** Commit `chore: regenerate API contract for exams and placement`.
+- [x] **Step 1:** `just gen-api`; only `contracts/openapi.json` + `apps/admin/src/api/schema.d.ts` change; admin typecheck/lint/test/build stay green.
+- [x] **Step 2:** Commit `chore: regenerate API contract for exams and placement`.
 
 ### Task 5: Responsive audit of the existing Flutter screens
 
@@ -113,8 +129,8 @@ Admin views of talents' exam results and analytics (M6), aggregated weaknesses a
 
 **Checks (each at small phone, notched phone, tablet portrait, tablet landscape × text scale 1.0/1.3/2.0):** no overflow exception; key actions inside the safe area; login: with the keyboard open (`viewInsets.bottom` 300) the form scrolls and the submit button can be scrolled into view; home: actions in two columns from 700 px, width capped; splash: centered indicator plus label.
 
-- [ ] **Step 1:** Write the tests → FAIL where screens break → fix → PASS.
-- [ ] **Step 2:** Commit `fix(mobile): make login, splash and home safe-area aware and responsive`.
+- [x] **Step 1:** Write the tests → FAIL where screens break → fix → PASS.
+- [x] **Step 2:** Commit `fix(mobile): make login, splash and home safe-area aware and responsive`.
 
 ### Task 6: Mobile exams, pre-test and onboarding
 
@@ -128,8 +144,8 @@ Admin views of talents' exam results and analytics (M6), aggregated weaknesses a
 - `ExamRunCubit`: one sentence at a time; `startRecording`, `stopRecording` (upload → mark answered → advance), `goTo(index)`, `finish()`; auto-stop at 15 s; state `ExamRunState { session, index, phase idle|recording|uploading|finishing|finished, elapsed, answered, message }`.
 - `ExamResultPage` polls the session every 2 s (max 90 polls) until `completed`; shows score, level (placement), weak phonemes, per-item score + phoneme chips (reuses `PhonemeFeedback`).
 
-- [ ] **Step 1:** Tests: repository (parse session + result, answer multipart to the position URL, 409/404 mapping, placement status), cubits (record → upload → advance; finish → finished; permission denied; placement skip), pages (onboarding start/skip; exam list hides placement sets; run page progress and record button; result page score, weak phonemes and per-item list after polling; history list), responsive group over all new pages × devices × scales, two-pane checks.
-- [ ] **Step 2:** FAIL → implement → PASS; `flutter analyze` clean. **Step 3:** Commit `feat(mobile): add onboarding pre-test, exams, results and history`.
+- [x] **Step 1:** Tests: repository (parse session + result, answer multipart to the position URL, 409/404 mapping, placement status), cubits (record → upload → advance; finish → finished; permission denied; placement skip), pages (onboarding start/skip; exam list hides placement sets; run page progress and record button; result page score, weak phonemes and per-item list after polling; history list), responsive group over all new pages × devices × scales, two-pane checks.
+- [x] **Step 2:** FAIL → implement → PASS; `flutter analyze` clean. **Step 3:** Commit `feat(mobile): add onboarding pre-test, exams, results and history`.
 
 ### Task 7: Admin responsive audit
 
@@ -137,13 +153,13 @@ Admin views of talents' exam results and analytics (M6), aggregated weaknesses a
 - Modify: `apps/admin/src/app/Layout.tsx` (temporary drawer + menu button below `md`, title shortening, main width), `src/components/ResponsiveDialog.tsx` (new: `Dialog` with `fullScreen` below `sm`), all dialogs (`*Dialog.tsx`, `ConfirmDialog`, `ImportDialog`, organization dialogs), pages with tables (`TableContainer` `overflowX: auto`, minimum table width), header toolbars (`flexWrap`), `PronunciationDialog` field row stacks on xs.
 - Create: `src/test/viewport.ts` (`setViewport(width)` → `matchMedia` stub), `src/app/Layout.test.tsx`, `src/components/ResponsiveDialog.test.tsx`
 
-- [ ] **Step 1:** Tests: at 360 px the permanent drawer is absent, the menu button opens the navigation and a click navigates and closes it; at 1280 px the navigation is visible without a button; dialogs are full-screen at 360 px and not at 1280 px; tables sit in a horizontally scrollable container.
-- [ ] **Step 2:** FAIL → implement → PASS; `npm run typecheck && npm run lint && npm test && npm run build`. **Step 3:** Commit `fix(admin): make layout, dialogs and tables usable from 360 px`.
+- [x] **Step 1:** Tests: at 360 px the permanent drawer is absent, the menu button opens the navigation and a click navigates and closes it; at 1280 px the navigation is visible without a button; dialogs are full-screen at 360 px and not at 1280 px; tables sit in a horizontally scrollable container.
+- [x] **Step 2:** FAIL → implement → PASS; `npm run typecheck && npm run lint && npm test && npm run build`. **Step 3:** Commit `fix(admin): make layout, dialogs and tables usable from 360 px`.
 
 ### Task 8: Docs and end-to-end verification
 
 **Files:** `README.md`, `CLAUDE.md`, this plan.
 
-- [ ] **Step 1:** Full suites: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test --locked` with `TEST_DATABASE_URL`/`TEST_REDIS_URL` (0 "skipped"), admin tsc/oxlint/vitest/build, `flutter analyze`, `flutter test`.
-- [ ] **Step 2:** E2E smoke on a throwaway database: AI service (heuristic) + API (runner on) → seed org, talent, placement set and exam set → login → placement status `none` → start pre-test → answer all items with generated WAVs → finish → poll until `completed` with level → `GET /v1/placement` shows the level → regular exam with one skipped item → result has weak phonemes and history lists both → drop the database.
-- [ ] **Step 3:** Commit `docs: document M4 pre-test and exams`, push once, confirm CI.
+- [x] **Step 1:** Full suites: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test --locked` with `TEST_DATABASE_URL`/`TEST_REDIS_URL` (0 "skipped"), admin tsc/oxlint/vitest/build, `flutter analyze`, `flutter test`.
+- [x] **Step 2:** E2E smoke on a throwaway database: AI service (heuristic) + API (runner on) → seed org, talent, placement set and exam set → login → placement status `none` → start pre-test → answer all items with generated WAVs → finish → poll until `completed` with level → `GET /v1/placement` shows the level → regular exam with one skipped item → result has weak phonemes and history lists both → drop the database.
+- [x] **Step 3:** Commit `docs: document M4 pre-test and exams`, push once, confirm CI.

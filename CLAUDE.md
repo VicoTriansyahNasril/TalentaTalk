@@ -8,7 +8,8 @@ organised in organizations. Rebuild of a Flutter + React + FastAPI v1. Design so
 `docs/superpowers/specs/2026-12-17-talentatalk-design.md` (Indonesian). M1 (orgs & auth) done (`docs/superpowers/plans/2026-12-17-m1-orgs-auth.md`). M2 (materials) done
 (`docs/superpowers/plans/2026-12-17-m2-materials.md`; DB-backed API tests and the E2E curl check pass).
 M3 (pronunciation scoring) done (`docs/superpowers/plans/2026-12-17-m3-pronunciation-scoring.md`).
-Next milestone: M4 (design doc §8).
+M4 (pre-test & exams) done (`docs/superpowers/plans/2026-12-17-m4-pretest-exams.md`).
+Next milestone: M5 (design doc §8).
 
 ## Architecture
 - `apps/mobile` — Flutter talent app. Feature-first: `lib/features/<feature>/{data,presentation}`,
@@ -92,8 +93,19 @@ Next milestone: M4 (design doc §8).
   fakes in tests via `TestCtx::with_scorer`).
 - Never download ML models in tests/CI; heavy deps (torch, transformers) stay in the `wav2vec2`
   extra and are imported lazily in `Wav2Vec2Recognizer.load()`.
-- Flutter screens: SafeArea for notch/home indicator, max content width + two panes ≥ 700 px,
-  no overflow up to text scale 2.0 (see `test/features/practice/practice_pages_test.dart`).
+- Exams (M4, `src/assessment/`): a session snapshots the set (title, category, sentences) at start;
+  answers are pronunciation attempts with `origin = 'exam'` (practice history filters
+  `origin = 'practice'`). `assessment::finalize_if_ready` (session row `FOR UPDATE`, only from
+  `scoring`) is called by the finish endpoint AND the score job; keep both. RLS on
+  `exam_sessions`, `exam_answers`, `placement_tests` = owner only, like attempts. Placement set =
+  exam set category `placement`/`pre-test`/`pretest`.
+- Flutter screens: SafeArea for notch/home indicator (bottom actions inside `SafeArea`), max
+  content width (`lib/core/ui/layout.dart`) + two panes ≥ 700 px, no overflow up to text scale
+  2.0. Every screen has device × text-scale widget tests via `test/support/devices.dart`
+  (`forEachDeviceAndScale`, `expectWithinSafeArea`).
+- Admin: dialogs use `components/ResponsiveDialog` (full-screen below `sm`), tables get
+  `minWidth: TABLE_MIN_WIDTH` inside `TableContainer`, navigation is a temporary drawer below
+  `md`. Vitest has a `matchMedia` stub (`src/test/viewport.ts`, `setViewport(px)`).
 
 ## How agents should work here
 - Discovery-first: read the design doc and the relevant component before changing code.
