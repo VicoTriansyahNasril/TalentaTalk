@@ -4,8 +4,12 @@ pub mod config;
 pub mod db;
 pub mod error;
 pub mod openapi;
+pub mod orgs;
+pub mod pagination;
 pub mod routes;
 pub mod state;
+pub mod users;
+pub mod validate;
 
 use std::time::Duration;
 
@@ -38,7 +42,8 @@ pub fn router(state: AppState, config: &Config) -> Router {
             "/openapi.json",
             get(|| async { Json(openapi::ApiDoc::openapi()) }),
         )
-        .merge(auth::routes::router());
+        .merge(auth::routes::router())
+        .merge(orgs::router());
 
     let cors = CorsLayer::new()
         .allow_origin(AllowOrigin::list(origins))

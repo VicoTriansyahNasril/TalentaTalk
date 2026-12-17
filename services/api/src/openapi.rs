@@ -6,6 +6,7 @@ use utoipa::{
 use crate::{
     auth::{jwt::Role, routes as auth},
     error::{FieldError, Problem},
+    orgs,
     routes::health,
 };
 
@@ -20,6 +21,10 @@ use crate::{
         auth::logout,
         auth::me,
         auth::change_password,
+        orgs::list,
+        orgs::create,
+        orgs::update,
+        orgs::create_admin,
     ),
     components(schemas(
         health::Health,
@@ -34,11 +39,17 @@ use crate::{
         auth::MeResponse,
         auth::OrgRef,
         auth::ChangePasswordRequest,
+        orgs::Organization,
+        orgs::CreateOrganization,
+        orgs::UpdateOrganization,
+        orgs::CreateMember,
+        orgs::UserRef,
     )),
     modifiers(&BearerAuth),
     tags(
         (name = "system", description = "Health & readiness"),
         (name = "auth", description = "Login, sesi, dan profil"),
+        (name = "organizations", description = "Kelola organisasi (platform admin)"),
     )
 )]
 pub struct ApiDoc;

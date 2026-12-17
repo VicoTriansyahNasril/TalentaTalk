@@ -18,6 +18,29 @@ async fn main() -> Result<()> {
 
     let _ = dotenvy::from_filename("../../.env");
     let _ = dotenvy::dotenv();
+
+    // `talentatalk-api create-platform-admin` bootstraps the first platform admin from
+    // PLATFORM_ADMIN_NAME / PLATFORM_ADMIN_EMAIL / PLATFORM_ADMIN_PASSWORD.
+    if args.get(1).map(String::as_str) == Some("create-platform-admin") {
+        let var = |k: &str| std::env::var(k).with_context(|| format!("{k} is required"));
+        let pool = sqlx::PgPool::connect(&var("DATABASE_URL")?).await?;
+        let created = talentatalk_api::orgs::create_platform_admin(
+            &pool,
+            &std::env::var("PLATFORM_ADMIN_NAME").unwrap_or_else(|_| "Platform Admin".into()),
+            &var("PLATFORM_ADMIN_EMAIL")?,
+            &var("PLATFORM_ADMIN_PASSWORD")?,
+        )
+        .await?;
+        println!(
+            "{}",
+            if created {
+                "platform admin created"
+            } else {
+                "platform admin already exists"
+            }
+        );
+        return Ok(());
+    }
     tracing_subscriber::registry()
         .with(EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()))
         .with(fmt::layer().json().flatten_event(true))
