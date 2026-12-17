@@ -59,9 +59,9 @@ Volume Postgres yang dibuat sebelum M1 belum punya role `talentatalk_app`; jalan
 - **M1 (organisasi & akun)** selesai: login (JWT ES256 15 menit + refresh token berotasi),
   Row-Level Security per organisasi, manajemen organisasi untuk admin platform, manajemen dan
   impor talenta untuk admin organisasi, serta login/logout di aplikasi mobile.
-- **M2 (materi)** kode selesai: materi pengucapan, set ujian, topik percakapan dan pertanyaan
+- **M2 (materi)** selesai: materi pengucapan, set ujian, topik percakapan dan pertanyaan
   wawancara (CRUD, aktif/nonaktif, pengurutan atomik, impor massal dengan templat) di API dan
-  dashboard admin, plus katalog baca-saja untuk talenta. Tes integrasi API (butuh Postgres) dan
-  uji end-to-end belum dijalankan.
+  dashboard admin, plus katalog baca-saja untuk talenta. Tes integrasi API dengan Postgres dan
+  uji end-to-end lulus.
 
 Tahapan berikutnya ada di dokumen desain §8.

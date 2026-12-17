@@ -5,9 +5,9 @@ Project context for AI agents working in this repository.
 ## Overview
 TalentaTalk v2: AI-assisted English practice (pronunciation + conversation/interview) for "talents",
 organised in organizations. Rebuild of a Flutter + React + FastAPI v1. Design source of truth:
-`docs/superpowers/specs/2026-12-17-talentatalk-design.md` (Indonesian). M1 (orgs & auth) done (`docs/superpowers/plans/2026-12-17-m1-orgs-auth.md`). Current milestone: M2
-(materials), plan `docs/superpowers/plans/2026-12-17-m2-materials.md` — code complete; DB-backed API
-tests and the E2E check have not been run yet.
+`docs/superpowers/specs/2026-12-17-talentatalk-design.md` (Indonesian). M1 (orgs & auth) done (`docs/superpowers/plans/2026-12-17-m1-orgs-auth.md`). M2 (materials) done
+(`docs/superpowers/plans/2026-12-17-m2-materials.md`; DB-backed API tests and the E2E curl check pass).
+Next milestone: M3 (design doc §8).
 
 ## Architecture
 - `apps/mobile` — Flutter talent app. Feature-first: `lib/features/<feature>/{data,presentation}`,
