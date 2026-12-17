@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../auth/presentation/auth_bloc.dart';
 import '../../system/presentation/health_badge.dart';
@@ -21,16 +22,26 @@ class HomePage extends StatelessWidget {
           ),
         ],
       ),
-      body: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 16,
-          children: [
-            if (user != null) Text('Halo, ${user.name}', style: Theme.of(context).textTheme.headlineSmall),
-            if (user?.organizationName != null) Text(user!.organizationName!),
-            const HealthBadge(),
-            Text('Latihan pengucapan & percakapan segera hadir.', style: Theme.of(context).textTheme.bodyLarge),
-          ],
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 16,
+              children: [
+                if (user != null) Text('Halo, ${user.name}', style: Theme.of(context).textTheme.headlineSmall),
+                if (user?.organizationName != null) Text(user!.organizationName!),
+                const HealthBadge(),
+                FilledButton.icon(
+                  onPressed: () => context.push('/practice'),
+                  icon: const Icon(Icons.record_voice_over),
+                  label: const Text('Latihan pengucapan'),
+                ),
+                Text('Percakapan & wawancara segera hadir.', style: Theme.of(context).textTheme.bodyLarge),
+              ],
+            ),
+          ),
         ),
       ),
     );

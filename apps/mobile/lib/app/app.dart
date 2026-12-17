@@ -4,15 +4,26 @@ import 'package:go_router/go_router.dart';
 
 import '../features/auth/data/auth_repository.dart';
 import '../features/auth/presentation/auth_bloc.dart';
+import '../features/practice/data/audio_recorder.dart';
+import '../features/practice/data/practice_repository.dart';
+import '../features/practice/presentation/practice_item_page.dart';
 import '../features/system/data/health_repository.dart';
 import '../features/system/presentation/health_cubit.dart';
 import 'router.dart';
 
 class TalentaTalkApp extends StatefulWidget {
-  const TalentaTalkApp({super.key, required this.healthRepository, required this.authRepository});
+  const TalentaTalkApp({
+    super.key,
+    required this.healthRepository,
+    required this.authRepository,
+    required this.practiceRepository,
+    this.recorderFactory = RecordAudioRecorder.new,
+  });
 
   final HealthRepository healthRepository;
   final AuthRepository authRepository;
+  final PracticeRepository practiceRepository;
+  final RecorderFactory recorderFactory;
 
   @override
   State<TalentaTalkApp> createState() => _TalentaTalkAppState();
@@ -31,16 +42,22 @@ class _TalentaTalkAppState extends State<TalentaTalkApp> {
 
   @override
   Widget build(BuildContext context) {
-    return MultiBlocProvider(
+    return MultiRepositoryProvider(
       providers: [
-        BlocProvider.value(value: _auth),
-        BlocProvider(create: (_) => HealthCubit(widget.healthRepository)..check()),
+        RepositoryProvider.value(value: widget.practiceRepository),
+        RepositoryProvider<RecorderFactory>.value(value: widget.recorderFactory),
       ],
-      child: MaterialApp.router(
-        title: 'TalentaTalk',
-        theme: ThemeData(colorSchemeSeed: Colors.indigo),
-        darkTheme: ThemeData(colorSchemeSeed: Colors.indigo, brightness: Brightness.dark),
-        routerConfig: _router,
+      child: MultiBlocProvider(
+        providers: [
+          BlocProvider.value(value: _auth),
+          BlocProvider(create: (_) => HealthCubit(widget.healthRepository)..check()),
+        ],
+        child: MaterialApp.router(
+          title: 'TalentaTalk',
+          theme: ThemeData(colorSchemeSeed: Colors.indigo),
+          darkTheme: ThemeData(colorSchemeSeed: Colors.indigo, brightness: Brightness.dark),
+          routerConfig: _router,
+        ),
       ),
     );
   }

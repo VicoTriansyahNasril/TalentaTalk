@@ -4,6 +4,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:talentatalk_mobile/app/app.dart';
 import 'package:talentatalk_mobile/core/auth/session.dart';
 import 'package:talentatalk_mobile/features/auth/data/auth_repository.dart';
+import 'package:talentatalk_mobile/features/practice/data/practice_repository.dart';
 import 'package:talentatalk_mobile/features/system/data/health_repository.dart';
 
 import 'support/fakes.dart';
@@ -27,7 +28,11 @@ void main() {
 
   testWidgets('without a session the app opens on login', (tester) async {
     await tester.pumpWidget(
-      TalentaTalkApp(healthRepository: health, authRepository: authWith(RouteAdapter({}), MemoryTokenStorage())),
+      TalentaTalkApp(
+        healthRepository: health,
+        authRepository: authWith(RouteAdapter({}), MemoryTokenStorage()),
+        practiceRepository: PracticeRepository(dioWith(RouteAdapter({}))),
+      ),
     );
     await tester.pumpAndSettle();
     expect(find.widgetWithText(FilledButton, 'Masuk'), findsOneWidget);
@@ -39,7 +44,13 @@ void main() {
       'POST /v1/auth/login': (_) async => jsonBody(tokenJson()),
       'POST /v1/auth/logout': (_) async => jsonBody('', 204),
     });
-    await tester.pumpWidget(TalentaTalkApp(healthRepository: health, authRepository: authWith(adapter, storage)));
+    await tester.pumpWidget(
+      TalentaTalkApp(
+        healthRepository: health,
+        authRepository: authWith(adapter, storage),
+        practiceRepository: PracticeRepository(dioWith(adapter)),
+      ),
+    );
     await tester.pumpAndSettle();
 
     await tester.enterText(find.widgetWithText(TextFormField, 'Email'), 'sari@example.com');
