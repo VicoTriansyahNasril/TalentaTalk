@@ -1,0 +1,33 @@
+# secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# rust
+target/
+
+# node
+node_modules/
+dist/
+coverage/
+
+# python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# models & data
+models/
+*.onnx
+*.bin
+*.safetensors
+*.ct2
+
+# os / editors
+.DS_Store
+.idea/
+.vscode/
