@@ -211,10 +211,13 @@ fn require_admin(auth: &AuthUser) -> Result<(), ApiError> {
     }
 }
 
+/// A pure parser of one import format.
+type Parser<T> = fn(&[u8], &str) -> Result<Parsed<T>, Vec<RowError>>;
+
 /// Reads and parses the uploaded file; `Err(response)` is the 422 report to return as is.
 async fn read<T>(
     multipart: Multipart,
-    parse: fn(&[u8], &str) -> Result<Parsed<T>, Vec<RowError>>,
+    parse: Parser<T>,
 ) -> Result<Result<(String, Parsed<T>), Response>, ApiError> {
     let Some((filename, bytes)) = sheet::read_upload(multipart).await? else {
         return Ok(Err(report(vec![RowError::new(

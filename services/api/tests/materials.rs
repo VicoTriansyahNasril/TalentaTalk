@@ -6,6 +6,9 @@ use common::TestCtx;
 use serde_json::{Value, json};
 use uuid::Uuid;
 
+/// (organization_id, actor_user_id, action, target_id)
+type AuditRow = (Option<Uuid>, Option<Uuid>, String, Option<Uuid>);
+
 fn item(kind: &str, category: &str, text: &str, ipa: &str) -> Value {
     json!({ "kind": kind, "category": category, "text": text, "ipa": ipa })
 }
@@ -328,7 +331,7 @@ async fn platform_material_writes_are_audited() {
     let (_, o) = create(&ctx, &auth, item("word", "æ", "cat", "kæt")).await;
     let oid: Uuid = o["id"].as_str().unwrap().parse().unwrap();
 
-    let rows: Vec<(Option<Uuid>, Option<Uuid>, String, Option<Uuid>)> = sqlx::query_as(
+    let rows: Vec<AuditRow> = sqlx::query_as(
         "SELECT organization_id, actor_user_id, action, target_id FROM audit_logs
          WHERE target_type = 'pronunciation_item' ORDER BY id",
     )
