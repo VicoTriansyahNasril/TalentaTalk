@@ -235,6 +235,7 @@ pub fn parse(bytes: &[u8], filename: &str) -> Result<Parsed, Vec<RowError>> {
 
 /// Import talents from an `.xlsx` or `.csv` file (multipart field `file`, max 5 MB, 1000 rows).
 #[utoipa::path(
+    operation_id = "import_talents",
     post, path = "/v1/talents/import", tag = "talents", security(("bearer" = [])),
     request_body(content_type = "multipart/form-data", description = "Field `file`: .xlsx atau .csv"),
     responses(
@@ -338,6 +339,7 @@ pub async fn import(
 
 /// Download the import template (.xlsx).
 #[utoipa::path(
+    operation_id = "download_talent_import_template",
     get, path = "/v1/talents/import/template", tag = "talents", security(("bearer" = [])),
     responses((status = 200, content_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", body = Vec<u8>))
 )]

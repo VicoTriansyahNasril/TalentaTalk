@@ -111,6 +111,7 @@ async fn audit(
 
 /// List talents of the caller's organization (newest first; includes deactivated).
 #[utoipa::path(
+    operation_id = "list_talents",
     get, path = "/v1/talents", tag = "talents", security(("bearer" = [])),
     params(PageQuery),
     responses((status = 200, body = Page<TalentSummary>), (status = 403, body = crate::error::Problem))
@@ -143,6 +144,7 @@ pub async fn list(
 
 /// Create a talent in the caller's organization.
 #[utoipa::path(
+    operation_id = "create_talent",
     post, path = "/v1/talents", tag = "talents", security(("bearer" = [])),
     request_body = CreateTalent,
     responses(
@@ -193,6 +195,7 @@ pub async fn create(
 
 /// One talent of the caller's organization.
 #[utoipa::path(
+    operation_id = "get_talent",
     get, path = "/v1/talents/{id}", tag = "talents", security(("bearer" = [])),
     params(("id" = Uuid, Path)),
     responses((status = 200, body = TalentDetail), (status = 404, body = crate::error::Problem))
@@ -211,6 +214,7 @@ pub async fn detail(
 
 /// Update a talent's name or email.
 #[utoipa::path(
+    operation_id = "update_talent",
     patch, path = "/v1/talents/{id}", tag = "talents", security(("bearer" = [])),
     params(("id" = Uuid, Path)),
     request_body = UpdateTalent,
@@ -310,6 +314,7 @@ async fn set_active(
 
 /// Deactivate a talent (blocks login and ends their sessions in this organization).
 #[utoipa::path(
+    operation_id = "deactivate_talent",
     post, path = "/v1/talents/{id}/deactivate", tag = "talents", security(("bearer" = [])),
     params(("id" = Uuid, Path)),
     responses((status = 204), (status = 404, body = crate::error::Problem))
@@ -324,6 +329,7 @@ pub async fn deactivate(
 
 /// Re-activate a talent.
 #[utoipa::path(
+    operation_id = "activate_talent",
     post, path = "/v1/talents/{id}/activate", tag = "talents", security(("bearer" = [])),
     params(("id" = Uuid, Path)),
     responses((status = 204), (status = 404, body = crate::error::Problem))

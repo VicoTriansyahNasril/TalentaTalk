@@ -287,7 +287,7 @@
           "organizations"
         ],
         "summary": "List organizations (platform admin).",
-        "operationId": "list",
+        "operationId": "list_organizations",
         "parameters": [
           {
             "name": "cursor",
@@ -350,7 +350,7 @@
           "organizations"
         ],
         "summary": "Create an organization (platform admin).",
-        "operationId": "create",
+        "operationId": "create_organization",
         "requestBody": {
           "content": {
             "application/json": {
@@ -403,7 +403,7 @@
           "organizations"
         ],
         "summary": "Rename an organization or change its slug (platform admin).",
-        "operationId": "update",
+        "operationId": "update_organization",
         "parameters": [
           {
             "name": "id",
@@ -458,7 +458,7 @@
           "organizations"
         ],
         "summary": "Create an administrator for an organization (platform admin).",
-        "operationId": "create_admin",
+        "operationId": "create_org_admin",
         "parameters": [
           {
             "name": "id",
@@ -522,7 +522,7 @@
           "talents"
         ],
         "summary": "List talents of the caller's organization (newest first; includes deactivated).",
-        "operationId": "list",
+        "operationId": "list_talents",
         "parameters": [
           {
             "name": "cursor",
@@ -585,7 +585,7 @@
           "talents"
         ],
         "summary": "Create a talent in the caller's organization.",
-        "operationId": "create",
+        "operationId": "create_talent",
         "requestBody": {
           "content": {
             "application/json": {
@@ -638,7 +638,7 @@
           "talents"
         ],
         "summary": "Import talents from an `.xlsx` or `.csv` file (multipart field `file`, max 5 MB, 1000 rows).",
-        "operationId": "import",
+        "operationId": "import_talents",
         "requestBody": {
           "description": "Field `file`: .xlsx atau .csv",
           "content": {
@@ -687,7 +687,7 @@
           "talents"
         ],
         "summary": "Download the import template (.xlsx).",
-        "operationId": "template",
+        "operationId": "download_talent_import_template",
         "responses": {
           "200": {
             "content": {
@@ -717,7 +717,7 @@
           "talents"
         ],
         "summary": "One talent of the caller's organization.",
-        "operationId": "detail",
+        "operationId": "get_talent",
         "parameters": [
           {
             "name": "id",
@@ -760,7 +760,7 @@
           "talents"
         ],
         "summary": "Update a talent's name or email.",
-        "operationId": "update",
+        "operationId": "update_talent",
         "parameters": [
           {
             "name": "id",
@@ -824,7 +824,7 @@
           "talents"
         ],
         "summary": "Re-activate a talent.",
-        "operationId": "activate",
+        "operationId": "activate_talent",
         "parameters": [
           {
             "name": "id",
@@ -861,7 +861,7 @@
           "talents"
         ],
         "summary": "Deactivate a talent (blocks login and ends their sessions in this organization).",
-        "operationId": "deactivate",
+        "operationId": "deactivate_talent",
         "parameters": [
           {
             "name": "id",

@@ -99,6 +99,7 @@ fn map_slug_conflict(e: sqlx::Error) -> ApiError {
 
 /// List organizations (platform admin).
 #[utoipa::path(
+    operation_id = "list_organizations",
     get, path = "/v1/organizations", tag = "organizations", security(("bearer" = [])),
     params(PageQuery),
     responses((status = 200, body = Page<Organization>), (status = 403, body = crate::error::Problem))
@@ -128,6 +129,7 @@ pub async fn list(
 
 /// Create an organization (platform admin).
 #[utoipa::path(
+    operation_id = "create_organization",
     post, path = "/v1/organizations", tag = "organizations", security(("bearer" = [])),
     request_body = CreateOrganization,
     responses(
@@ -184,6 +186,7 @@ async fn fetch_org(tx: &mut db::Tx, id: Uuid) -> Result<Organization, ApiError> 
 
 /// Rename an organization or change its slug (platform admin).
 #[utoipa::path(
+    operation_id = "update_organization",
     patch, path = "/v1/organizations/{id}", tag = "organizations", security(("bearer" = [])),
     params(("id" = Uuid, Path)),
     request_body = UpdateOrganization,
@@ -237,6 +240,7 @@ pub async fn update(
 
 /// Create an administrator for an organization (platform admin).
 #[utoipa::path(
+    operation_id = "create_org_admin",
     post, path = "/v1/organizations/{id}/admins", tag = "organizations", security(("bearer" = [])),
     params(("id" = Uuid, Path)),
     request_body = CreateMember,
