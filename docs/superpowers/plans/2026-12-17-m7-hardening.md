@@ -50,61 +50,114 @@ Real AI providers (wav2vec2, Whisper, Gemini/Ollama), production S3 and its life
 
 **Files:** Create `services/api/migrations/20261217000009_org_member_emails.sql`; modify `src/talents/{import,routes,mod}.rs`, `src/users.rs`, `tests/talents_import.rs`, `tests/talents.rs`; admin import dialog copy if needed.
 
-- [ ] **Step 1:** Tests: an address of another organization in an import → 409 generic, no row numbers, nothing inserted; an address of the own organization → 422 row "Email sudah terdaftar di organisasi ini"; create/patch with another org's address → 409 "Email tidak dapat dipakai"; the 11th cross-org conflict in an hour → 429 → FAIL.
-- [ ] **Step 2:** Migration (new function, drop `existing_emails`), handlers → PASS. Commit `fix(api): stop revealing emails registered in other organizations`.
+- [x] **Step 1:** Tests: an address of another organization in an import → 409 generic, no row numbers, nothing inserted; an address of the own organization → 422 row "Email sudah terdaftar di organisasi ini"; create/patch with another org's address → 409 "Email tidak dapat dipakai"; the 11th cross-org conflict in an hour → 429 → FAIL.
+- [x] **Step 2:** Migration (new function, drop `existing_emails`), handlers → PASS. Commit `fix(api): stop revealing emails registered in other organizations`.
 
 ### Task 2: Object store seam
 
 **Files:** Create `services/api/src/storage/{mod,memory,s3,sigv4}.rs`; modify `Cargo.toml`, `config.rs`, `state.rs`, `main.rs` (`create-bucket`), `routes/health.rs`, `tests/common/mod.rs`.
 
-- [ ] **Step 1:** Unit tests: canonical request/headers/scope formatting, URI encoding of keys, memory store put/get/delete; readiness reports the store → FAIL.
-- [ ] **Step 2:** Implement → PASS. Commit `feat(api): add an S3-compatible object store`.
+- [x] **Step 1:** Unit tests: canonical request/headers/scope formatting, URI encoding of keys, memory store put/get/delete; readiness reports the store → FAIL.
+- [x] **Step 2:** Implement → PASS. Commit `feat(api): add an S3-compatible object store`.
 
 ### Task 3: Recordings in object storage
 
 **Files:** Create `services/api/migrations/20261217000010_audio_objects.sql`; modify `src/practice/{audio_store,attempts,score_job}.rs`, `src/conversation/{audio,submit,reply_job}.rs`, tests.
 
-- [ ] **Step 1:** Tests: practice/exam/conversation audio land in the store with the documented key and `data IS NULL`; GET audio and the score/reply jobs read from the store; a pre-M7 row with `data` is still served; a failing store → 503 and no attempt/job row → FAIL.
-- [ ] **Step 2:** Implement → PASS. Commit `feat(api): store recordings in object storage`.
+- [x] **Step 1:** Tests: practice/exam/conversation audio land in the store with the documented key and `data IS NULL`; GET audio and the score/reply jobs read from the store; a pre-M7 row with `data` is still served; a failing store → 503 and no attempt/job row → FAIL.
+- [x] **Step 2:** Implement → PASS. Commit `feat(api): store recordings in object storage`.
 
 ### Task 4: Continuous job runner
 
 **Files:** Create `services/api/migrations/20261217000011_job_lease.sql`; modify `src/jobs.rs`, `main.rs`, `tests/jobs.rs`.
 
-- [ ] **Step 1:** Tests: with concurrency 2 and one job blocked, the other jobs finish; `extend_job_lease` extends only the matching running claim; shutdown waits for the in-flight job → FAIL.
-- [ ] **Step 2:** Implement → PASS. Commit `feat(api): keep every job slot busy and renew leases`.
+- [x] **Step 1:** Tests: with concurrency 2 and one job blocked, the other jobs finish; `extend_job_lease` extends only the matching running claim; shutdown waits for the in-flight job → FAIL.
+- [x] **Step 2:** Implement → PASS. Commit `feat(api): keep every job slot busy and renew leases`.
 
 ### Task 5: Retention
 
 **Files:** Create `services/api/migrations/20261217000012_retention.sql`, `src/retention.rs`, `tests/retention.rs`; modify `config.rs`, `jobs.rs`/`main.rs` (sweeper + `purge-expired`).
 
-- [ ] **Step 1:** Tests: old done/failed jobs deleted, young or queued/running kept; old recordings of finished attempts deleted in two organizations together with their objects, pending ones and young ones kept; `AUDIO_RETENTION_DAYS=0` keeps all; audio endpoint answers 404 afterwards while the attempt keeps its score → FAIL.
-- [ ] **Step 2:** Implement → PASS. Commit `feat(api): purge finished jobs and expired recordings`.
+- [x] **Step 1:** Tests: old done/failed jobs deleted, young or queued/running kept; old recordings of finished attempts deleted in two organizations together with their objects, pending ones and young ones kept; `AUDIO_RETENTION_DAYS=0` keeps all; audio endpoint answers 404 afterwards while the attempt keeps its score → FAIL.
+- [x] **Step 2:** Implement → PASS. Commit `feat(api): purge finished jobs and expired recordings`.
 
 ### Task 6: Metrics
 
 **Files:** Create `src/routes/metrics.rs`; modify `lib.rs`, `config.rs`, migration with `job_stats()` (in Task 5's or its own file), `tests/health.rs`.
 
-- [ ] **Step 1:** Tests: 404 without `METRICS_TOKEN`, 401 with a wrong token, gauges present with the right token → FAIL.
-- [ ] **Step 2:** Implement → PASS. Commit `feat(api): expose job queue metrics`.
+- [x] **Step 1:** Tests: 404 without `METRICS_TOKEN`, 401 with a wrong token, gauges present with the right token → FAIL.
+- [x] **Step 2:** Implement → PASS. Commit `feat(api): expose job queue metrics`.
 
 ### Task 7: Load test script
 
 **Files:** Create `scripts/loadtest.py`; modify `justfile`.
 
-- [ ] Script with `--base-url --talents --duration --concurrency` and a WAV generator; `python3 -m py_compile` + `--help`. Commit `chore: add a load test script`.
+- [x] Script with `--base-url --talents --duration --concurrency` and a WAV generator; `python3 -m py_compile` + `--help`. Commit `chore: add a load test script`.
 
 ### Task 8: Security review pass
 
-- [ ] Review auth, RLS policies, SECURITY DEFINER grants, upload limits, CORS/cookies, rate limits, error bodies and logs for secrets; fix findings with tests; record the checklist in the implementation notes. Commit per fix.
+- [x] Review auth, RLS policies, SECURITY DEFINER grants, upload limits, CORS/cookies, rate limits, error bodies and logs for secrets; fix findings with tests; record the checklist in the implementation notes. Commit per fix.
 
 ### Task 9: Contract, verification, docs
 
-- [ ] **Step 1:** `just gen-api` (metrics/ready changes), admin typecheck/lint/test/build.
-- [ ] **Step 2:** Full suites (Rust fmt/clippy/test with 0 skipped, pytest + ruff, admin, flutter analyze/test).
-- [ ] **Step 3:** E2E on a throwaway database (role `tt_test_app`) + throwaway RustFS: create bucket → practice + conversation audio land in the bucket and are served → import with another org's email is generic → retention CLI with a short window removes audio objects → metrics with token → load test → drop database, stop container.
-- [ ] **Step 4:** README/CLAUDE.md status and env vars, plan notes. Commit `docs: document M7 hardening`, push once, confirm CI.
+- [x] **Step 1:** `just gen-api` (metrics/ready changes), admin typecheck/lint/test/build.
+- [x] **Step 2:** Full suites (Rust fmt/clippy/test with 0 skipped, pytest + ruff, admin, flutter analyze/test).
+- [x] **Step 3:** E2E on a throwaway database (role `tt_test_app`) + throwaway RustFS: create bucket → practice + conversation audio land in the bucket and are served → import with another org's email is generic → retention CLI with a short window removes audio objects → metrics with token → load test → drop database, stop container.
+- [x] **Step 4:** README/CLAUDE.md status and env vars, plan notes. Commit `docs: document M7 hardening`, push once, confirm CI.
 
 ## Implementation notes
 
-(filled in while implementing)
+- Task 1 needed no new SECURITY DEFINER function: an org admin's scoped transaction already sees
+  the users of its own organization under RLS, so `talents::email_conflict::own_org_emails` is a
+  plain query and the migration only drops `existing_emails()`. The conflict limiter is
+  `rate_limit::blocked` + `rate_limit::record` (only conflicts count, checked before hashing).
+  Keeping a talent's own address in a PATCH is not a conflict. Admin test for the generic import
+  message added; the admin shows the problem `detail` as before.
+- Task 2: `reqwest` 0.13 (`rustls`) is the only new crate (+ `hmac`, already in the tree). The
+  SigV4 unit tests pin canonical forms and HMAC (RFC 4231 case 2); AWS's published example keys
+  are deliberately not committed. `tests/s3_store.rs` (ignored by default) was run against a
+  throwaway RustFS 1.0.7 container: create/head bucket, put/get/delete with a key containing a
+  space, and a wrong secret is rejected. RustFS answers a second bucket PUT with 200, so
+  `create_bucket` checks with HEAD first. `/ready` gained `storage`; `Config` gained `storage`.
+- Task 3: `storage::Upload` is the commit guard (drop without `keep()` deletes the object in the
+  background); `attempts::enqueue` returns `(Attempt, Upload)`. Migration `..._audio_objects.sql`
+  adds `object_key`, makes `data` nullable and requires one of them.
+- Task 4: the runner tracks in-flight jobs in a `JoinSet` (no separate semaphore) and waits on
+  "a job finished / submission / 1 s poll / stop". The 20 s lease renewal is covered by the
+  `extend_job_lease` test, not by a 20 s test run. `main` now drains for 30 s on shutdown
+  (verified in the E2E: "job runner stopped" then "shut down cleanly").
+- Task 5: `RetentionConfig` lives in `config.rs`; `purge_audio` deletes at most 500 rows per table
+  per round; pre-M7 inline rows are purged by the same rule (no object to delete).
+- Task 6: `job_stats()` got its own migration (`..._job_stats.sql`); `/metrics` compares SHA-256
+  digests of the tokens. `TestCtx::with_config` rebuilds state and router.
+- Task 7: the script reports server-side scoring time (`scored_at - created_at`); the first
+  version measured from submission to the poll after the load phase, which overstated it.
+- Task 8 (security review checklist): SECURITY DEFINER functions all pin `search_path` and are
+  granted to `app_runtime` only; JWT validation pins ES256; refresh cookie HttpOnly + Secure +
+  SameSite=Strict on `/v1/auth`; uploads are bounded (`DefaultBodyLimit` + streamed size checks
+  for turns) and rate limited before parsing; WebSocket auth is header-only (no cross-site
+  socket); internal errors and readiness never expose hosts; `/metrics` closed by default.
+  Fixes: security headers on every response; `Config` `Debug` redacts URL passwords, the JWT
+  private key, the S3 secret and the metrics token (`tests/health.rs`); `cargo audit` (one
+  allowed warning: chrono unmaintained, no fix available) and `npm audit --omit=dev` (0
+  vulnerabilities) added to CI.
+- Load-test finding, fixed: the rate limiters opened a new Redis connection per request; under
+  ~1,800 req/s some connects timed out and the limiter failed open (11 warnings, more uploads
+  accepted than allowed). They now use the shared `ConnectionManager`; the rerun accepted exactly
+  200 uploads (10 talents × 20/min) with no warnings.
+- Load test (debug build on the development laptop, API + heuristic AI + RustFS + Postgres +
+  Redis in OrbStack, 10 talents, 20 workers, 30 s, no think time): ~1,660 req/s, 0 server
+  errors; p50/p95/p99 catalog 7.5/12.5/19 ms, history 8.9/14.7/24 ms, progress
+  16.5/27.7/218 ms, submit 3.7/10/37 ms (202 or 429); 200 attempts scored, queue + scoring p50
+  1.15 s, p95 1.9 s. No Redis cache added; the progress p99 is the candidate if a cache is
+  needed later.
+- E2E (throwaway database, role `tt_test_app`, throwaway RustFS without a volume, heuristic
+  scorer, fake LLM/STT): `create-bucket` twice (created, then "already exists"); `/ready` all ok
+  including storage; org A creating or importing an address of org B → generic 409 (import
+  without rows), own duplicate in an import → 422 row "Email sudah terdaftar di organisasi
+  ini"; practice attempt scored, audio served byte-identical from the bucket (`data IS NULL`,
+  object present in RustFS); spoken conversation turn transcribed and answered from the bucket;
+  `/metrics` 401 without token and gauges with it; security headers present; after ageing rows
+  91 days `purge-expired` deleted 2 jobs and 2 recordings, the bucket was empty, the audio
+  endpoint answered 404 and the history kept the score. API, AI, database, Redis test index and
+  RustFS container removed afterwards.

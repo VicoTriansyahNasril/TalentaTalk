@@ -23,6 +23,7 @@ Node 24, Flutter, [just](https://just.systems), dan `protoc`.
 cp .env.example .env      # isi password lokal
 just gen-jwt-key          # salin dua baris JWT_* ke .env
 just up                   # postgres :55433, redis :56380, s3 :9200
+(cd services/api && cargo run -- create-bucket)   # bucket rekaman di S3 lokal (sekali)
 just seed-admin           # admin platform pertama dari PLATFORM_ADMIN_* (setelah API pernah jalan/migrasi)
 just dev-ai               # gRPC :50051
 just dev-api              # http://localhost:8200  (/health, /ready)
@@ -138,6 +139,42 @@ ponsel 320×568 hingga tablet 1024 px (dua kolom mulai 700 px), potret dan lansk
 hingga 2×. Dashboard admin bisa dipakai dari lebar 360 px (navigasi lewat tombol menu, dialog
 layar penuh, tabel bisa digeser ke samping).
 
+### Pengerasan (M7)
+
+1. **Rekaman di object storage**: rekaman latihan, ujian, dan percakapan disimpan di bucket
+   S3-compatible (RustFS lokal) dengan kunci `audio/{pronunciation|conversation}/{org}/{user}/{id}.wav`;
+   tabel `pronunciation_audio`/`conversation_audio` hanya menyimpan kunci, pemilik, dan RLS.
+   Rekaman lama (sebelum M7) yang masih di Postgres tetap bisa diputar. Bucket harus privat.
+2. **Impor/tambah talenta tanpa membocorkan email organisasi lain**: email yang sudah ada di
+   organisasi sendiri dilaporkan per baris; email milik organisasi lain hanya menghasilkan pesan
+   umum "Email tidak dapat dipakai" (impor: tanpa nomor baris), dan setiap konflik seperti itu
+   dihitung — lebih dari 10 per jam per admin → 429.
+3. **Job runner** menjaga semua slot (`JOB_CONCURRENCY`) tetap terisi (job lambat tidak menahan
+   job lain), memperpanjang lease job yang masih berjalan, dan saat shutdown menunggu job yang
+   sedang berjalan (maks. 30 detik).
+4. **Retensi** (tiap jam di proses yang menjalankan runner, atau sekali lewat
+   `cargo run -- purge-expired`): job `done` > 7 hari, job `failed`/`dead` > 30 hari, dan
+   rekaman > 90 hari yang sudah selesai dinilai/dibalas dihapus beserta objeknya. Skor,
+   transkrip, dan riwayat tetap ada.
+5. **Observabilitas**: `GET /metrics` (format Prometheus: jumlah job per jenis/status, umur job
+   antri tertua) hanya aktif bila `METRICS_TOKEN` diisi dan dipanggil dengan
+   `Authorization: Bearer <token>`. `/ready` juga memeriksa object storage.
+6. **Load test**: `LOADTEST_ADMIN_PASSWORD=… just loadtest admin@org.test --talents 10
+   --concurrency 20 --duration 30` (jalankan ke database sementara; membuat talenta uji).
+7. **Keamanan**: header `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, dan
+   `Cache-Control: no-store` di semua respons; konfigurasi tidak pernah mencetak password/kunci;
+   rate limit memakai satu koneksi Redis bersama (tidak lagi lolos saat beban tinggi); audit
+   dependensi Rust (`cargo audit`) dan admin (`npm audit`) di CI.
+
+Variabel environment baru (API, semua punya default aman; belum ada di `.env.example`):
+`STORAGE_PROVIDER` (`s3` default / `memory`), `S3_ENDPOINT` (default `http://localhost:9200`),
+`S3_REGION` (`us-east-1`), `S3_BUCKET` (`talentatalk-audio`), `S3_ACCESS_KEY`, `S3_SECRET_KEY`
+(sama dengan kredensial RustFS di compose), `JOB_RETENTION_DAYS` (7),
+`FAILED_JOB_RETENTION_DAYS` (30), `AUDIO_RETENTION_DAYS` (90; `0` = simpan selamanya),
+`METRICS_TOKEN` (kosong = `/metrics` mati).
+
+Rincian keputusan: `docs/superpowers/plans/2026-12-17-m7-hardening.md`.
+
 ## Status
 
 - **M0 (fondasi)** selesai: kerangka keempat bagian, health check, kontrak awal, dan CI.
@@ -166,5 +203,11 @@ layar penuh, tabel bisa digeser ke samping).
   dashboard analitik admin organisasi, halaman progres talenta (riwayat, hasil ujian, transkrip
   percakapan) dengan akses baca admin lewat RLS, serta perintah set pre-test bawaan. Tes
   integrasi API, tes Flutter dan Vitest, serta uji end-to-end lulus.
+- **M7 (pengerasan)** selesai: rekaman pindah ke object storage S3-compatible, kebocoran email
+  antar-organisasi ditutup, job runner berkelanjutan dengan perpanjangan lease dan shutdown yang
+  rapi, retensi job dan rekaman, metrics Prometheus, skrip load test, serta perbaikan dari review
+  keamanan. Tes integrasi API, pytest, tes Flutter dan Vitest, uji end-to-end (API + AI
+  placeholder + RustFS) dan load test lokal lulus.
 
-Tahapan berikutnya ada di dokumen desain §8.
+Semua tahap §8 selesai. Berikutnya: menyambungkan layanan asli (Wav2Vec2, Whisper, Gemini/Ollama,
+S3 produksi) — lihat bagian *Out of scope (after M7)* di rencana M7.

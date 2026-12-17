@@ -11,7 +11,8 @@ M3 (pronunciation scoring) done (`docs/superpowers/plans/2026-12-17-m3-pronuncia
 M4 (pre-test & exams) done (`docs/superpowers/plans/2026-12-17-m4-pretest-exams.md`).
 M5 (conversation & interview) done (`docs/superpowers/plans/2026-12-17-m5-conversation-interview.md`).
 M6 (profile, history, dashboard) done (`docs/superpowers/plans/2026-12-17-m6-profile-history-dashboard.md`).
-Next milestone: M7 (design doc §8).
+M7 (hardening) done (`docs/superpowers/plans/2026-12-17-m7-hardening.md`). All §8 milestones are done;
+next is wiring real AI providers and production S3 (still fakes/placeholders).
 
 ## Architecture
 - `apps/mobile` — Flutter talent app. Feature-first: `lib/features/<feature>/{data,presentation}`,
@@ -86,10 +87,30 @@ Next milestone: M7 (design doc §8).
   (`src/audio.rs`: WAV PCM16 mono 8–48 kHz, 0.3–15 s, ≤ 1.5 MB).
 - Pronunciation attempts (M3, `src/practice/`): RLS admits only the owner
   (`organization_id = app.org_id AND user_id = app.user_id`); queries also filter `user_id`;
-  another user's attempt is 404. Audio bytes live in `pronunciation_audio` (Postgres for now,
-  behind `practice::audio_store`). Admin read access later = an additional permissive policy.
+  another user's attempt is 404. Admin read access later = an additional permissive policy.
+- Recordings (M7, `src/storage/`, `practice::audio_store`, `conversation::audio`): bytes live in
+  S3-compatible object storage (`ObjectStore` trait: hand-written SigV4 `S3Store`, `MemoryStore`
+  in tests via `TestCtx::store`); `pronunciation_audio`/`conversation_audio` keep the key, owner and
+  RLS (`data` only for pre-M7 rows, still served). Upload happens before commit and returns a
+  `storage::Upload` guard — call `keep()` after `commit()`, otherwise the object is deleted. A
+  store outage is 503 (`ApiError::Unavailable`). The bucket must be private. `tests/s3_store.rs`
+  is an ignored round trip against a real server (`TEST_S3_*`).
 - Job runner (`src/jobs.rs`): claims via the SECURITY DEFINER `claim_jobs(n, lease)` (SKIP LOCKED +
   60 s lease; expired leases are reclaimed), then works in `db::as_user` for the job's org/user.
+  `spawn` keeps `JOB_CONCURRENCY` jobs in flight (claims whenever a slot frees), renews leases
+  every 20 s via `extend_job_lease(id, attempts, lease)` (the attempt number pins the claim) and
+  `Runner::shutdown(grace)` drains in-flight jobs; `run_once` is the deterministic test entry.
+- Retention (M7, `src/retention.rs`, CLI `purge-expired`, hourly next to the runner): SECURITY
+  DEFINER `purge_jobs`/`purge_audio` (system actor); objects are deleted before the row deletion
+  commits. Only finished attempts/turns lose their recording.
+- Email uniqueness is global, so talent create/patch/import must not reveal other
+  organizations' addresses (M7, `talents::email_conflict`): own-org duplicates are reported,
+  cross-org conflicts are generic 409s counted per admin (429 after 10/hour). Do not add
+  lookups across organizations.
+- `/metrics` (Prometheus text, `job_stats()`) is off unless `METRICS_TOKEN` is set. `Config`'s
+  `Debug` redacts URLs/keys — keep it that way when adding fields (`storage::Secret`).
+- Rate limiters share the process-wide Redis `ConnectionManager` (`realtime::Publisher`); never
+  open a connection per request (under load that failed open).
   At-least-once: handlers must be idempotent. `decide()` owns retry policy (AI unavailable does not
   consume retries; fails after 30 min). The scorer is the `scoring::Scorer` trait (gRPC in prod,
   fakes in tests via `TestCtx::with_scorer`).
