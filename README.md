@@ -113,6 +113,26 @@ Variabel environment baru (service AI): `LLM_PROVIDER` (`fake`/`ollama`/`gemini`
 `WHISPER_MODEL`, `WHISPER_DEVICE`. Rincian keputusan:
 `docs/superpowers/plans/2026-12-17-m5-conversation-interview.md`.
 
+### Profil, riwayat & dashboard (M6)
+
+1. **Profil** (ikon akun di beranda atau kartu *Profil & riwayat*): level awal, rata-rata skor
+   latihan dan ujian, kecepatan bicara rata-rata, hari aktif 30 hari terakhir, hari beruntun, dan
+   grafik aktivitas 14 hari (`GET /v1/me/progress`). **Riwayat** menggabungkan latihan, ujian,
+   pre-test, percakapan, dan wawancara dalam satu daftar dengan filter (`GET /v1/me/history`).
+2. **Dashboard admin organisasi**: jumlah talenta dan materi, talenta aktif 7 hari, grafik
+   aktivitas 14 hari, aktivitas terbaru, paling aktif, dan skor tertinggi (minimal 3 latihan
+   dalam 30 hari) — `GET /v1/analytics/overview`. Hanya talenta yang dihitung.
+3. **Progres talenta** (klik nama di halaman Talenta): statistik, riwayat, hasil ujian/pre-test
+   per kalimat dengan fonem lemah, serta transkrip dan ringkasan percakapan
+   (`/v1/talents/{id}/progress|history|exam-sessions/{sid}|conversations/{sid}`). Admin hanya
+   bisa **membaca** hasil talenta di organisasinya sendiri (kebijakan RLS baru); rekaman audio
+   tetap tidak bisa dibuka admin.
+4. **Set pre-test bawaan**: `cd services/api && cargo run -- seed-default-placement` membuat set
+   global "Pre-test Bawaan" (10 kalimat) bila belum ada set pre-test global. Aman dijalankan
+   berulang.
+
+Rincian keputusan: `docs/superpowers/plans/2026-12-17-m6-profile-history-dashboard.md`.
+
 Tampilan mobile aman untuk notch/Dynamic Island, home indicator, dan gesture bar; responsif dari
 ponsel 320×568 hingga tablet 1024 px (dua kolom mulai 700 px), potret dan lanskap, ukuran teks
 hingga 2×. Dashboard admin bisa dipakai dari lebar 360 px (navigasi lewat tombol menu, dialog
@@ -142,5 +162,9 @@ layar penuh, tabel bisa digeser ke samping).
   per giliran, ringkasan akhir sesi, serta hasil penilaian latihan/ujian secara realtime. Penyedia
   LLM dan STT masih placeholder (mode uji). Tes integrasi API, pytest, tes Flutter dan Vitest,
   serta uji end-to-end (API + AI placeholder + WebSocket) lulus.
+- **M6 (profil, riwayat, dashboard)** selesai: statistik dan riwayat gabungan di profil mobile,
+  dashboard analitik admin organisasi, halaman progres talenta (riwayat, hasil ujian, transkrip
+  percakapan) dengan akses baca admin lewat RLS, serta perintah set pre-test bawaan. Tes
+  integrasi API, tes Flutter dan Vitest, serta uji end-to-end lulus.
 
 Tahapan berikutnya ada di dokumen desain §8.

@@ -10,7 +10,8 @@ organised in organizations. Rebuild of a Flutter + React + FastAPI v1. Design so
 M3 (pronunciation scoring) done (`docs/superpowers/plans/2026-12-17-m3-pronunciation-scoring.md`).
 M4 (pre-test & exams) done (`docs/superpowers/plans/2026-12-17-m4-pretest-exams.md`).
 M5 (conversation & interview) done (`docs/superpowers/plans/2026-12-17-m5-conversation-interview.md`).
-Next milestone: M6 (design doc §8).
+M6 (profile, history, dashboard) done (`docs/superpowers/plans/2026-12-17-m6-profile-history-dashboard.md`).
+Next milestone: M7 (design doc §8).
 
 ## Architecture
 - `apps/mobile` — Flutter talent app. Feature-first: `lib/features/<feature>/{data,presentation}`,
@@ -108,6 +109,16 @@ Next milestone: M6 (design doc §8).
   retries) until replies are done. The AI is the `conversation::ai::ConversationAi` trait (gRPC in
   prod, `FakeConversationAi` in tests). Default AI providers are deterministic fakes
   (`model_version` `fake-*` = "test mode" in the apps).
+- Admin read access (M6, migration `..._admin_read.sql`): `*_org_admin_read` policies are
+  `FOR SELECT` only, on attempts, exam sessions/answers, placement tests, conversation
+  sessions/turns (never audio), gated by `app_is_org_admin()` (SECURITY DEFINER lookup of an
+  active `org_admin` membership in `app.org_id`). Consequence: an org admin's transaction can SEE
+  other members' rows, so owner endpoints MUST keep their explicit `user_id` filters
+  (`tests/progress.rs::admin_own_lists_stay_private`). Admin views go through
+  `progress::routes::talent_tx` (role check + talent membership → 404 otherwise).
+- Progress (M6, `src/progress/`): stats and the unified history (`UNION ALL`, UUIDv7 id cursor
+  across tables) serve both `/v1/me/*` and `/v1/talents/{id}/*`; day buckets use Asia/Jakarta;
+  the analytics overview counts talents only.
 - Realtime (`src/realtime/`): per-user Redis channel `{ns}:events:user:{uuid}`; publish only after
   the DB commit, best effort (clients also poll). `GET /v1/ws` needs a Bearer header, sends
   `{"type":"ready"}`, pings every 25 s and closes with 4001 when the token expires. Event shapes

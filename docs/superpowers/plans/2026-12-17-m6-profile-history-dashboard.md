@@ -1,6 +1,6 @@
 # M6 Profil, Riwayat, Dashboard — Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Talents see their own progress (average pronunciation score, exam results, speaking speed, activity over the last days, placement level) and one history of every session on the mobile profile. Organization admins get an analytics dashboard (totals of talents and materials, activity, recent activity, top active learners, highest scoring) and a progress page per talent with that talent's history, exam results and conversation transcripts.
 
@@ -47,8 +47,8 @@ Audio playback for admins, CSV export of progress, charts beyond daily activity,
 
 **Files:** Create `services/api/migrations/20261217000008_admin_read.sql`; modify `services/api/tests/rls.rs`.
 
-- [ ] **Step 1:** `org_admin_read_policy` test: admin of A sees A's talent rows in all six tables, not audio; admin of B sees none; a disabled admin sees none; a talent of A sees only own rows; an UPDATE through the admin context changes 0 rows → FAIL.
-- [ ] **Step 2:** Migration (function + six policies + activity indexes) → PASS. Commit `feat(api): let org admins read their talents' results`.
+- [x] **Step 1:** `org_admin_read_policy` test: admin of A sees A's talent rows in all six tables, not audio; admin of B sees none; a disabled admin sees none; a talent of A sees only own rows; an UPDATE through the admin context changes 0 rows → FAIL.
+- [x] **Step 2:** Migration (function + six policies + activity indexes) → PASS. Commit `feat(api): let org admins read their talents' results`.
 
 ### Task 2: Progress statistics and history API
 
@@ -56,8 +56,8 @@ Audio playback for admins, CSV export of progress, charts beyond daily activity,
 
 **Interfaces:** `GET /v1/me/progress` → `ProgressStats`; `GET /v1/me/history?kind&cursor&limit` → `Page<HistoryItem>`; `GET /v1/talents/{id}/progress`, `GET /v1/talents/{id}/history`, `GET /v1/talents/{id}/exam-sessions/{session_id}` → `ExamSession`, `GET /v1/talents/{id}/conversations/{session_id}` → `ConversationSession`.
 
-- [ ] **Step 1:** Tests: `stats_empty_user`, `stats_average_ignores_failed`, `stats_activity_and_streak`, `history_pages_across_kinds`, `history_filters_kind`, `admin_progress_is_org_scoped` (other org's talent, org admin id, unknown id → 404; talent caller → 403), `admin_reads_exam_and_conversation_detail`, `admin_own_lists_stay_private`, `platform_admin_has_no_progress` → FAIL.
-- [ ] **Step 2:** Implement → PASS. Commit `feat(api): add progress statistics and unified history`.
+- [x] **Step 1:** Tests: `stats_empty_user`, `stats_average_ignores_failed`, `stats_activity_and_streak`, `history_pages_across_kinds`, `history_filters_kind`, `admin_progress_is_org_scoped` (other org's talent, org admin id, unknown id → 404; talent caller → 403), `admin_reads_exam_and_conversation_detail`, `admin_own_lists_stay_private`, `platform_admin_has_no_progress` → FAIL.
+- [x] **Step 2:** Implement → PASS. Commit `feat(api): add progress statistics and unified history`.
 
 ### Task 3: Analytics overview
 
@@ -65,40 +65,59 @@ Audio playback for admins, CSV export of progress, charts beyond daily activity,
 
 **Interface:** `GET /v1/analytics/overview` → `AnalyticsOverview { totals, active_learners_7d, activity (14 days), recent (10), top_active (5), top_scoring (5) }`.
 
-- [ ] **Step 1:** Tests: totals count own + global visible materials and talents (active/total); org admins' own practice excluded; other organization's activity excluded; top lists order and the 3-attempt minimum; talent/platform admin → 403 → FAIL.
-- [ ] **Step 2:** Implement → PASS. Commit `feat(api): add organization analytics overview`.
+- [x] **Step 1:** Tests: totals count own + global visible materials and talents (active/total); org admins' own practice excluded; other organization's activity excluded; top lists order and the 3-attempt minimum; talent/platform admin → 403 → FAIL.
+- [x] **Step 2:** Implement → PASS. Commit `feat(api): add organization analytics overview`.
 
 ### Task 4: Default placement set
 
 **Files:** Create `services/api/src/assessment/default_set.rs`; modify `main.rs`, a test file.
 
-- [ ] **Step 1:** Tests: seeding creates one global active `placement` set with 10 items and an audit row; running again creates nothing; a talent without an org set sees placement available afterwards → FAIL.
-- [ ] **Step 2:** Implement CLI `seed-default-placement` → PASS. Commit `feat(api): add a default placement set command`.
+- [x] **Step 1:** Tests: seeding creates one global active `placement` set with 10 items and an audit row; running again creates nothing; a talent without an org set sees placement available afterwards → FAIL.
+- [x] **Step 2:** Implement CLI `seed-default-placement` → PASS. Commit `feat(api): add a default placement set command`.
 
 ### Task 5: Contract
 
-- [ ] `just gen-api`; admin typecheck/lint/test/build green. Commit `chore: regenerate API contract for progress and analytics`.
+- [x] `just gen-api`; admin typecheck/lint/test/build green. Commit `chore: regenerate API contract for progress and analytics`.
 
 ### Task 6: Admin dashboard and talent progress pages
 
 **Files:** Create `apps/admin/src/features/analytics/{api.ts,DashboardPage.tsx,ActivityChart.tsx,DashboardPage.test.tsx}`, `apps/admin/src/features/talents/{progress.ts,TalentProgressPage.tsx,TalentExamPage.tsx,TalentConversationPage.tsx,TalentProgressPage.test.tsx}`; modify `app/router.tsx`, `app/Layout.tsx`, `features/talents/TalentsPage.tsx`.
 
-- [ ] **Step 1:** Tests: dashboard renders totals, activity, recent and both top lists; empty state; platform admin variant; talent progress page shows stats and history with kind filter and "Muat lagi"; exam result page lists answers and weak phonemes; conversation page shows transcript and report; 360 px viewport keeps content reachable → FAIL.
-- [ ] **Step 2:** Implement → PASS; typecheck, oxlint, build. Commit `feat(admin): add analytics dashboard and talent progress pages`.
+- [x] **Step 1:** Tests: dashboard renders totals, activity, recent and both top lists; empty state; platform admin variant; talent progress page shows stats and history with kind filter and "Muat lagi"; exam result page lists answers and weak phonemes; conversation page shows transcript and report; 360 px viewport keeps content reachable → FAIL.
+- [x] **Step 2:** Implement → PASS; typecheck, oxlint, build. Commit `feat(admin): add analytics dashboard and talent progress pages`.
 
 ### Task 7: Mobile profile and history
 
 **Files:** Create `apps/mobile/lib/features/profile/{data/progress_repository.dart,data/models.dart,presentation/profile_page.dart,presentation/history_page.dart,presentation/activity_bars.dart}`, tests under `test/features/profile/`; modify `lib/app/router.dart`, `lib/app/app.dart`, `main.dart`, `home_page.dart`.
 
-- [ ] **Step 1:** Tests: repository parsing; profile shows stats, placement level, activity bars, logout; history paginates and filters, taps open exam result / conversation summary; responsive group (devices × scales) for both pages → FAIL.
-- [ ] **Step 2:** Implement → PASS; analyze/format. Commit `feat(mobile): add profile statistics and session history`.
+- [x] **Step 1:** Tests: repository parsing; profile shows stats, placement level, activity bars, logout; history paginates and filters, taps open exam result / conversation summary; responsive group (devices × scales) for both pages → FAIL.
+- [x] **Step 2:** Implement → PASS; analyze/format. Commit `feat(mobile): add profile statistics and session history`.
 
 ### Task 8: Verification and docs
 
-- [ ] **Step 1:** Full suites (Rust fmt/clippy/test with 0 skipped, pytest + ruff, admin tsc/oxlint/vitest/build, flutter analyze/format/test).
-- [ ] **Step 2:** E2E on a throwaway database (role `tt_test_app`): seed default placement → talent does placement, practice, a conversation → `/v1/me/progress` and `/v1/me/history` reflect them → org admin reads `/v1/analytics/overview`, the talent's progress/history/exam/conversation → admin of another org gets 404 → drop the database.
-- [ ] **Step 3:** README/CLAUDE.md status, plan notes. Commit `docs: document M6 profile, history and dashboard`, push once, confirm CI.
+- [x] **Step 1:** Full suites (Rust fmt/clippy/test with 0 skipped, pytest + ruff, admin tsc/oxlint/vitest/build, flutter analyze/format/test).
+- [x] **Step 2:** E2E on a throwaway database (role `tt_test_app`): seed default placement → talent does placement, practice, a conversation → `/v1/me/progress` and `/v1/me/history` reflect them → org admin reads `/v1/analytics/overview`, the talent's progress/history/exam/conversation → admin of another org gets 404 → drop the database.
+- [x] **Step 3:** README/CLAUDE.md status, plan notes. Commit `docs: document M6 profile, history and dashboard`, push once, confirm CI.
 
 ## Implementation notes
 
-(filled in while building)
+- Tasks 2 and 3 landed in one commit (`feat(api): add progress statistics, unified history and
+  analytics overview`): the analytics route lives in the same router, and its test
+  (`analytics_overview_counts_own_talents`) is in `tests/progress.rs` rather than a separate
+  `tests/analytics.rs`.
+- `pronunciation_items` and `conversation_topics` have no `active` column, so the dashboard counts
+  all visible rows for them; exam sets and interview questions count active rows only.
+- Recent activity is ordered by event time (`at`), the history by id (both newest first).
+- `PlacementState` gained `sqlx::Type` so stats can read `placement_tests.status` directly.
+- Admin chart: plain MUI boxes (no chart library), categorical slots 1–3 of the default
+  validated palette, legend + per-day tooltip + a visually hidden table for screen readers.
+- Mobile profile/history live in `lib/features/profile/`; `ProgressRepository` is a new required
+  argument of `TalentaTalkApp`. The data class for one history page is `HistoryFeed` (avoids a
+  clash with the `HistoryPage` widget). Bug caught by the retry test: `setState` must not receive
+  an arrow returning the new Future.
+- E2E (throwaway database, role `tt_test_app`, fake LLM/STT, heuristic scorer): seeding twice
+  creates one set; placement on the default set (10 answers) completes; 3 practice attempts and a
+  spoken conversation show up in `/v1/me/progress` (today = 5 activities) and `/v1/me/history`;
+  the org admin's overview, talent progress, filtered history, placement result and conversation
+  report are correct; another organization's admin gets 404 on all four talent endpoints and an
+  empty overview; talents get 403 on analytics. Database dropped afterwards.
