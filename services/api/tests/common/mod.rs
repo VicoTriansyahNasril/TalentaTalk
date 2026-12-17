@@ -302,3 +302,163 @@ impl TestCtx {
 pub fn bearer(token: &str) -> String {
     format!("Bearer {token}")
 }
+
+// ---------------------------------------------------------------------------------------------
+// Pronunciation practice helpers (M3).
+
+use std::{
+    sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    },
+    time::Duration,
+};
+
+use talentatalk_api::scoring::{PhonemeScore, PhonemeStatus, ScoreError, ScoreInput, ScoreResult, Scorer};
+
+const BOUNDARY: &str = "----talentatalk-practice-boundary";
+
+/// Scorer double: returns `outcome` (after `delay`) and counts calls.
+pub struct FakeScorer {
+    pub calls: AtomicUsize,
+    pub outcome: std::sync::Mutex<Result<ScoreResult, ScoreError>>,
+    pub delay: Duration,
+    pub last: std::sync::Mutex<Option<ScoreInput>>,
+}
+
+impl FakeScorer {
+    pub fn ok() -> Arc<Self> {
+        Self::with(Ok(perfect_result()), Duration::ZERO)
+    }
+
+    pub fn with(outcome: Result<ScoreResult, ScoreError>, delay: Duration) -> Arc<Self> {
+        Arc::new(Self {
+            calls: AtomicUsize::new(0),
+            outcome: std::sync::Mutex::new(outcome),
+            delay,
+            last: std::sync::Mutex::new(None),
+        })
+    }
+
+    pub fn calls(&self) -> usize {
+        self.calls.load(Ordering::SeqCst)
+    }
+
+    pub fn set(&self, outcome: Result<ScoreResult, ScoreError>) {
+        *self.outcome.lock().unwrap() = outcome;
+    }
+}
+
+impl Scorer for FakeScorer {
+    fn score(&self, input: ScoreInput) -> futures::future::BoxFuture<'_, Result<ScoreResult, ScoreError>> {
+        Box::pin(async move {
+            self.calls.fetch_add(1, Ordering::SeqCst);
+            *self.last.lock().unwrap() = Some(input);
+            if !self.delay.is_zero() {
+                tokio::time::sleep(self.delay).await;
+            }
+            self.outcome.lock().unwrap().clone()
+        })
+    }
+}
+
+/// "θ ɪ ŋ k" with one substitution.
+pub fn perfect_result() -> ScoreResult {
+    let p = |e: &str, s: &str, status| PhonemeScore {
+        expected: e.into(),
+        spoken: s.into(),
+        status,
+    };
+    ScoreResult {
+        score: 75.0,
+        spoken_ipa: "s ɪ ŋ k".into(),
+        target_ipa: "θ ɪ ŋ k".into(),
+        phonemes: vec![
+            p("θ", "s", PhonemeStatus::Substituted),
+            p("ɪ", "ɪ", PhonemeStatus::Correct),
+            p("ŋ", "ŋ", PhonemeStatus::Correct),
+            p("k", "k", PhonemeStatus::Correct),
+        ],
+        model_version: "fake-1".into(),
+    }
+}
+
+/// A valid 1-second WAV.
+pub fn wav() -> Vec<u8> {
+    talentatalk_api::audio::tone_wav(1000, 16_000)
+}
+
+fn practice_multipart(item_id: Option<&str>, audio: Option<&[u8]>) -> Vec<u8> {
+    let mut body = Vec::new();
+    if let Some(id) = item_id {
+        body.extend_from_slice(
+            format!("--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"item_id\"\r\n\r\n{id}\r\n")
+                .as_bytes(),
+        );
+    }
+    if let Some(audio) = audio {
+        body.extend_from_slice(
+            format!(
+                "--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"audio\"; filename=\"rec.wav\"\r\nContent-Type: audio/wav\r\n\r\n"
+            )
+            .as_bytes(),
+        );
+        body.extend_from_slice(audio);
+        body.extend_from_slice(b"\r\n");
+    }
+    body.extend_from_slice(format!("--{BOUNDARY}--\r\n").as_bytes());
+    body
+}
+
+impl TestCtx {
+    /// Rebuilds the router over the same database with another scorer.
+    pub fn with_scorer(mut self, scorer: Arc<dyn Scorer>) -> Self {
+        self.state = self.state.clone().with_scorer(scorer);
+        let config = self.state.config.clone();
+        self.router = router(self.state.clone(), &config)
+            .layer(MockConnectInfo(std::net::SocketAddr::from(([10, 0, 0, 1], 4000))));
+        self
+    }
+
+    /// Creates a pronunciation item (`auth` = an admin) and returns its id.
+    pub async fn practice_item(&self, auth: &str, text: &str, ipa: &str) -> String {
+        let (status, body) = self
+            .call(
+                Method::POST,
+                "/v1/pronunciation-items",
+                auth,
+                Some(serde_json::json!({"kind": "word", "category": "θ", "text": text, "ipa": ipa})),
+            )
+            .await;
+        assert_eq!(status, StatusCode::CREATED, "{body}");
+        body["id"].as_str().unwrap().to_owned()
+    }
+
+    /// `POST /v1/pronunciation/attempts` with optional fields.
+    pub async fn submit_attempt(
+        &self,
+        auth: &str,
+        item_id: Option<&str>,
+        audio: Option<&[u8]>,
+    ) -> (StatusCode, Value) {
+        let req = Request::builder()
+            .method(Method::POST)
+            .uri("/v1/pronunciation/attempts")
+            .header("authorization", auth)
+            .header(
+                "content-type",
+                format!("multipart/form-data; boundary={BOUNDARY}"),
+            )
+            .body(Body::from(practice_multipart(item_id, audio)))
+            .unwrap();
+        let (status, _, body) = self.send(req).await;
+        (status, body)
+    }
+
+    pub async fn count(&self, sql: &str) -> i64 {
+        sqlx::query_scalar(AssertSqlSafe(sql.to_owned()))
+            .fetch_one(&self.owner)
+            .await
+            .unwrap()
+    }
+}

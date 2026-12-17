@@ -9,6 +9,7 @@ pub mod materials;
 pub mod openapi;
 pub mod orgs;
 pub mod pagination;
+pub mod practice;
 pub mod routes;
 pub mod scoring;
 pub mod sheet;
@@ -52,7 +53,8 @@ pub fn router(state: AppState, config: &Config) -> Router {
         .merge(orgs::router())
         .merge(talents::router())
         .merge(materials::router())
-        .merge(catalog::router());
+        .merge(catalog::router())
+        .merge(practice::router());
 
     let cors = CorsLayer::new()
         .allow_origin(AllowOrigin::list(origins))

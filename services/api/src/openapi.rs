@@ -9,8 +9,9 @@ use crate::{
     error::{FieldError, Problem},
     materials::{self, exams, import as material_import, interview, pronunciation, topics},
     orgs,
+    practice::attempts,
     routes::health,
-    talents,
+    scoring, talents,
 };
 
 #[derive(OpenApi)]
@@ -71,6 +72,10 @@ use crate::{
         catalog::exam_sets,
         catalog::exam_set,
         catalog::conversation_topics,
+        attempts::submit,
+        attempts::list,
+        attempts::detail,
+        attempts::download_audio,
     ),
     components(schemas(
         health::Health,
@@ -119,6 +124,12 @@ use crate::{
         interview::CreateInterviewQuestion,
         interview::UpdateInterviewQuestion,
         catalog::CategorySummary,
+        attempts::Attempt,
+        attempts::AttemptStatus,
+        attempts::AttemptError,
+        attempts::SubmitAttemptForm,
+        scoring::PhonemeScore,
+        scoring::PhonemeStatus,
     )),
     modifiers(&BearerAuth),
     tags(
@@ -128,6 +139,7 @@ use crate::{
         (name = "talents", description = "Kelola talenta (admin organisasi)"),
         (name = "materials", description = "Kelola materi: pengucapan, ujian, topik, wawancara"),
         (name = "catalog", description = "Katalog materi (baca saja) untuk talenta"),
+        (name = "practice", description = "Latihan pengucapan: unggah rekaman dan hasil penilaian"),
     )
 )]
 pub struct ApiDoc;

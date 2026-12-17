@@ -55,3 +55,35 @@ pub async fn reset(state: &AppState, ip: &str, email: &str) {
         let _: redis::RedisResult<()> = conn.del(&key).await;
     }
 }
+
+/// Fixed-window limiter: at most `max` hits per `window_secs` for `bucket` + `subject`
+/// (e.g. AI submissions per user). Fails open when Redis is unreachable.
+pub async fn hit(
+    state: &AppState,
+    bucket: &str,
+    subject: &str,
+    max: u64,
+    window_secs: u64,
+) -> Result<(), ApiError> {
+    let key = format!("{}:rl:{bucket}:{subject}", state.config.redis_namespace);
+    let result: redis::RedisResult<(u64, i64)> = async {
+        let mut conn = state.redis.get_multiplexed_async_connection().await?;
+        let count: u64 = conn.incr(&key, 1).await?;
+        if count == 1 {
+            let _: () = conn.expire(&key, window_secs as i64).await?;
+        }
+        let ttl: i64 = conn.ttl(&key).await?;
+        Ok((count, ttl))
+    }
+    .await;
+    match result {
+        Ok((count, ttl)) if count > max => Err(ApiError::TooManyRequests {
+            retry_after: u64::try_from(ttl).unwrap_or(window_secs).max(1),
+        }),
+        Ok(_) => Ok(()),
+        Err(err) => {
+            tracing::warn!(error = %err, bucket, "rate limiter unavailable; allowing request");
+            Ok(())
+        }
+    }
+}
