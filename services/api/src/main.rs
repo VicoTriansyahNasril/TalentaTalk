@@ -1,3 +1,5 @@
+use std::net::SocketAddr;
+
 use anyhow::{Context, Result};
 use talentatalk_api::{config::Config, openapi::ApiDoc, router, state::AppState};
 use tokio::{net::TcpListener, signal};
@@ -25,19 +27,40 @@ async fn main() -> Result<()> {
     let state = AppState::lazy(&config)?;
 
     if config.migrate_on_start {
-        match sqlx::migrate!("./migrations").run(&state.db).await {
-            Ok(()) => tracing::info!("database migrations applied"),
-            Err(err) => tracing::warn!(error = %err, "migrations not applied (database unreachable?)"),
-        }
+        run_migrations(&config, &state).await;
     }
 
     let listener = TcpListener::bind(config.addr).await?;
     tracing::info!(addr = %config.addr, "talentatalk-api listening");
-    axum::serve(listener, router(state, &config))
+    let app = router(state, &config).into_make_service_with_connect_info::<SocketAddr>();
+    axum::serve(listener, app)
         .with_graceful_shutdown(shutdown_signal())
         .await?;
     tracing::info!("shut down cleanly");
     Ok(())
+}
+
+/// Migrations run as the schema owner (`MIGRATION_DATABASE_URL`); the runtime role
+/// cannot create tables. Failures are logged so the API still starts and reports "not ready".
+async fn run_migrations(config: &Config, state: &AppState) {
+    let result = match &config.migration_database_url {
+        Some(url) => match sqlx::PgPool::connect(url).await {
+            Ok(owner) => {
+                let r = sqlx::migrate!("./migrations").run(&owner).await;
+                owner.close().await;
+                r
+            }
+            Err(err) => {
+                tracing::warn!(error = %err, "cannot connect with MIGRATION_DATABASE_URL");
+                return;
+            }
+        },
+        None => sqlx::migrate!("./migrations").run(&state.db).await,
+    };
+    match result {
+        Ok(()) => tracing::info!("database migrations applied"),
+        Err(err) => tracing::warn!(error = %err, "migrations not applied"),
+    }
 }
 
 async fn shutdown_signal() {

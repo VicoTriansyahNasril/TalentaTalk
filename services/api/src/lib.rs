@@ -11,7 +11,7 @@ use std::time::Duration;
 
 use axum::{
     Json, Router,
-    http::{HeaderName, HeaderValue, StatusCode},
+    http::{HeaderName, HeaderValue, Method, StatusCode, header},
     routing::get,
 };
 use tower_http::{
@@ -33,10 +33,29 @@ pub fn router(state: AppState, config: &Config) -> Router {
         .filter_map(|o| o.parse().ok())
         .collect();
 
-    let v1 = Router::new().route(
-        "/openapi.json",
-        get(|| async { Json(openapi::ApiDoc::openapi()) }),
-    );
+    let v1 = Router::new()
+        .route(
+            "/openapi.json",
+            get(|| async { Json(openapi::ApiDoc::openapi()) }),
+        )
+        .merge(auth::routes::router());
+
+    let cors = CorsLayer::new()
+        .allow_origin(AllowOrigin::list(origins))
+        .allow_credentials(true)
+        .allow_methods([
+            Method::GET,
+            Method::POST,
+            Method::PUT,
+            Method::PATCH,
+            Method::DELETE,
+        ])
+        .allow_headers([
+            header::AUTHORIZATION,
+            header::CONTENT_TYPE,
+            HeaderName::from_static("x-client"),
+        ])
+        .expose_headers([header::RETRY_AFTER, header::CONTENT_DISPOSITION]);
 
     Router::new()
         .route("/health", get(routes::health::health))
@@ -47,7 +66,7 @@ pub fn router(state: AppState, config: &Config) -> Router {
             StatusCode::REQUEST_TIMEOUT,
             Duration::from_secs(30),
         ))
-        .layer(CorsLayer::new().allow_origin(AllowOrigin::list(origins)))
+        .layer(cors)
         .layer(PropagateRequestIdLayer::new(REQUEST_ID))
         .layer(TraceLayer::new_for_http())
         .layer(SetRequestIdLayer::new(REQUEST_ID, MakeRequestUuid))

@@ -101,7 +101,12 @@ ALTER TABLE audit_logs ENABLE ROW LEVEL SECURITY;
 CREATE POLICY audit_logs_read ON audit_logs FOR SELECT
     USING (organization_id = app_org_id() OR app_is_platform());
 CREATE POLICY audit_logs_insert ON audit_logs FOR INSERT
-    WITH CHECK (organization_id = app_org_id() OR app_is_platform());
+    WITH CHECK (
+        organization_id = app_org_id()
+        OR app_is_platform()
+        -- self-service actions outside any organization (e.g. a platform admin's password)
+        OR (organization_id IS NULL AND actor_user_id = app_user_id())
+    );
 
 -- refresh_tokens: no RLS. Tokens are only looked up by their SHA-256 hash or by the
 -- authenticated user's id; the table never leaves the API.
