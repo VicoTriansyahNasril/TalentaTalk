@@ -1,12 +1,17 @@
-import { createBrowserRouter } from 'react-router'
+import type { RouteObject } from 'react-router'
+import { RequireAuth } from '../auth/RequireAuth'
 import { LoginPage } from '../features/auth/LoginPage'
-import { AppShell, DashboardPlaceholder } from './AppShell'
+import { Dashboard, Layout } from './Layout'
 
-export const router = createBrowserRouter([
+export const routes: RouteObject[] = [
   { path: '/login', element: <LoginPage /> },
   {
     path: '/',
-    element: <AppShell />,
-    children: [{ index: true, element: <DashboardPlaceholder /> }],
+    element: (
+      <RequireAuth>
+        <Layout />
+      </RequireAuth>
+    ),
+    children: [{ index: true, element: <Dashboard /> }],
   },
-])
+]

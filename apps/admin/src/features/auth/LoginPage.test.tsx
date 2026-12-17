@@ -1,13 +1,17 @@
-import { render, screen } from '@testing-library/react'
+import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
-import { LoginPage } from './LoginPage'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { mockApi, renderApp, unauthorized } from '../../test/fetchMock'
 
 describe('LoginPage', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
   it('validates email and password before submitting', async () => {
-    render(<LoginPage />)
-    await userEvent.click(screen.getByRole('button', { name: 'Masuk' }))
+    const mock = mockApi({ 'POST /v1/auth/refresh': unauthorized })
+    renderApp('/login')
+    await userEvent.click(await screen.findByRole('button', { name: 'Masuk' }))
     expect(await screen.findByText('Email tidak valid')).toBeInTheDocument()
     expect(screen.getByText('Minimal 8 karakter')).toBeInTheDocument()
+    expect(mock.count('POST /v1/auth/login')).toBe(0)
   })
 })

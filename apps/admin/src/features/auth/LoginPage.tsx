@@ -8,7 +8,10 @@ import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
+import { Navigate, useLocation, useNavigate } from 'react-router'
 import { z } from 'zod'
+import { useAuth } from '../../auth/context'
+import { LoginError, loginErrorMessage } from '../../auth/session'
 
 const loginSchema = z.object({
   email: z.email('Email tidak valid'),
@@ -18,17 +21,28 @@ const loginSchema = z.object({
 type LoginForm = z.infer<typeof loginSchema>
 
 export function LoginPage() {
-  const [notice, setNotice] = useState<string | null>(null)
+  const { status, login, notice } = useAuth()
+  const navigate = useNavigate()
+  const location = useLocation()
+  const from = (location.state as { from?: string } | null)?.from ?? '/'
+  const [error, setError] = useState<string | null>(null)
   const {
     register,
     handleSubmit,
     formState: { errors, isSubmitting },
   } = useForm<LoginForm>({ resolver: zodResolver(loginSchema) })
 
-  const onSubmit = handleSubmit(async () => {
-    // Authentication lands in milestone M1.
-    setNotice('Login akan tersedia di tahap M1.')
+  const onSubmit = handleSubmit(async ({ email, password }) => {
+    setError(null)
+    try {
+      await login(email, password)
+      navigate(from, { replace: true })
+    } catch (err) {
+      setError(err instanceof LoginError ? loginErrorMessage(err.failure) : 'Terjadi kesalahan.')
+    }
   })
+
+  if (status === 'authenticated') return <Navigate to={from} replace />
 
   return (
     <Box sx={{ minHeight: '100vh', display: 'grid', placeItems: 'center', p: 2 }}>
@@ -37,6 +51,7 @@ export function LoginPage() {
           <Typography variant="h5" component="h1">
             Masuk Admin TalentaTalk
           </Typography>
+          {notice && !error && <Alert severity="info">{notice}</Alert>}
           <TextField
             label="Email"
             type="email"
@@ -56,7 +71,7 @@ export function LoginPage() {
           <Button type="submit" variant="contained" disabled={isSubmitting}>
             Masuk
           </Button>
-          {notice && <Alert severity="info">{notice}</Alert>}
+          {error && <Alert severity="error">{error}</Alert>}
         </Stack>
       </Paper>
     </Box>
