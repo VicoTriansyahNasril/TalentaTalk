@@ -10,6 +10,7 @@ import 'package:talentatalk_mobile/features/system/data/health_repository.dart';
 
 import 'features/exams/support.dart' show placementJson;
 import 'support/fakes.dart';
+import 'support/realtime.dart';
 
 class _MockRepo extends Mock implements HealthRepository {}
 
@@ -41,8 +42,10 @@ void main() {
     expect(find.widgetWithText(FilledButton, 'Masuk'), findsOneWidget);
   });
 
-  testWidgets('login leads home with greeting; logout returns to login', (tester) async {
+  testWidgets('login leads home with greeting and opens realtime; logout returns to login', (tester) async {
     final storage = MemoryTokenStorage();
+    final realtime = FakeRealtimeClient();
+    addTearDown(realtime.dispose);
     final adapter = RouteAdapter({
       'POST /v1/auth/login': (_) async => jsonBody(tokenJson()),
       'POST /v1/auth/logout': (_) async => jsonBody('', 204),
@@ -53,9 +56,11 @@ void main() {
         authRepository: authWith(adapter, storage),
         practiceRepository: PracticeRepository(dioWith(adapter)),
         examRepository: ExamRepository(dioWith(adapter)),
+        realtimeClient: realtime,
       ),
     );
     await tester.pumpAndSettle();
+    expect(realtime.connects, 0);
 
     await tester.enterText(find.widgetWithText(TextFormField, 'Email'), 'sari@example.com');
     await tester.enterText(find.widgetWithText(TextFormField, 'Kata sandi'), 'rahasia123');
@@ -64,11 +69,14 @@ void main() {
 
     expect(find.text('Halo, Sari'), findsOneWidget);
     expect(find.text('API online · v0.1.0'), findsOneWidget);
+    expect(realtime.connects, 1);
 
+    final before = realtime.disconnects;
     await tester.tap(find.text('Keluar'));
     await tester.pumpAndSettle();
     expect(find.widgetWithText(FilledButton, 'Masuk'), findsOneWidget);
     expect(storage.token, isNull);
+    expect(realtime.disconnects, greaterThan(before));
   });
 
   testWidgets('first login opens onboarding; skipping returns home with the level', (tester) async {

@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../core/realtime/events.dart';
+import '../../../core/realtime/realtime_client.dart';
 import '../data/audio_recorder.dart';
 import '../data/models.dart';
 import '../data/practice_repository.dart';
@@ -57,6 +59,7 @@ class AttemptCubit extends Cubit<AttemptState> {
     this.tick = const Duration(seconds: 1),
     this.pollInterval = const Duration(seconds: 1),
     this.maxPolls = 60,
+    this.events,
   }) : super(const AttemptIdle());
 
   static const permissionDenied = 'Izin mikrofon dibutuhkan untuk merekam. Aktifkan di pengaturan perangkat.';
@@ -69,6 +72,9 @@ class AttemptCubit extends Cubit<AttemptState> {
   final Duration tick;
   final Duration pollInterval;
   final int maxPolls;
+
+  /// Realtime hints: a matching `attempt.updated` ends the current poll wait early.
+  final Stream<RealtimeEvent>? events;
 
   Timer? _timer;
   final _stopwatch = Stopwatch();
@@ -126,8 +132,17 @@ class AttemptCubit extends Cubit<AttemptState> {
   }
 
   Future<void> _poll(String id) async {
+    final signal = EventSignal(events, (e) => (e is AttemptUpdated && e.attemptId == id) || e is RealtimeReady);
+    try {
+      await _pollLoop(id, signal);
+    } finally {
+      await signal.cancel();
+    }
+  }
+
+  Future<void> _pollLoop(String id, EventSignal signal) async {
     for (var i = 0; i < maxPolls; i++) {
-      await Future<void>.delayed(pollInterval);
+      await signal.wait(pollInterval);
       if (isClosed) return;
       try {
         final attempt = await _repository.attempt(id);

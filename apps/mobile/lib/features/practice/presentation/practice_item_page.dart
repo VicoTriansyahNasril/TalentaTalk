@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../core/realtime/realtime_client.dart';
 import '../data/audio_recorder.dart';
 import '../data/models.dart';
 import '../data/practice_repository.dart';
@@ -19,11 +20,18 @@ class PracticeItemPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
-      create: (context) => AttemptCubit(
-        repository: context.read<PracticeRepository>(),
-        recorder: context.read<RecorderFactory>()(),
-        itemId: item.id,
-      ),
+      create: (context) {
+        final realtime = RealtimeClient.maybeOf(context);
+        // With realtime the score usually arrives as an event; polling is only the fallback.
+        return AttemptCubit(
+          repository: context.read<PracticeRepository>(),
+          recorder: context.read<RecorderFactory>()(),
+          itemId: item.id,
+          events: realtime?.events,
+          pollInterval: Duration(seconds: realtime == null ? 1 : 3),
+          maxPolls: realtime == null ? 60 : 20,
+        );
+      },
       child: PracticeItemView(item: item),
     );
   }

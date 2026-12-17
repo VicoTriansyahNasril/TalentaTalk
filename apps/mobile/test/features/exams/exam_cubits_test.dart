@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:talentatalk_mobile/core/realtime/events.dart';
 import 'package:talentatalk_mobile/features/exams/data/exam_repository.dart';
 import 'package:talentatalk_mobile/features/exams/data/models.dart';
 import 'package:talentatalk_mobile/features/exams/presentation/exam_result_cubit.dart';
@@ -8,6 +9,7 @@ import 'package:talentatalk_mobile/features/exams/presentation/placement_cubit.d
 import '../../support/fakes.dart';
 import '../practice/support.dart' show attemptJson;
 import 'support.dart';
+import '../../support/realtime.dart';
 
 ExamRepository repoWith(Map<String, Handler> routes) => ExamRepository(dioWith(RouteAdapter(routes)));
 
@@ -157,6 +159,29 @@ void main() {
       expect(states.whereType<ResultWaiting>(), isNotEmpty);
       expect(cubit.state, isA<ResultReady>());
       expect(calls, 3);
+    });
+
+    test('exam_session.completed reloads at once', () async {
+      final realtime = FakeRealtimeClient();
+      addTearDown(realtime.dispose);
+      var calls = 0;
+      final cubit = ExamResultCubit(
+        repository: repoWith({
+          'GET /v1/exam-sessions/x1': (_) async =>
+              jsonBody(++calls < 2 ? sessionJson(status: 'scoring') : completedJson()),
+        }),
+        sessionId: 'x1',
+        pollInterval: const Duration(minutes: 1),
+        events: realtime.events,
+      );
+      addTearDown(cubit.close);
+      final loading = cubit.load();
+      await pumpEventQueue();
+      expect(cubit.state, isA<ResultWaiting>());
+      realtime.emit(const ExamSessionCompleted('x1'));
+      await loading;
+      expect(cubit.state, isA<ResultReady>());
+      expect(calls, 2);
     });
 
     test('gives up after the poll limit', () async {

@@ -3,11 +3,13 @@ import 'dart:math' as math;
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:talentatalk_mobile/core/realtime/events.dart';
 import 'package:talentatalk_mobile/features/practice/data/models.dart';
 import 'package:talentatalk_mobile/features/practice/data/practice_repository.dart';
 import 'package:talentatalk_mobile/features/practice/presentation/attempt_cubit.dart';
 
 import '../../support/fakes.dart';
+import '../../support/realtime.dart';
 import 'support.dart';
 
 void main() {
@@ -120,5 +122,38 @@ void main() {
   test('attempt model maps failure codes to Indonesian messages', () {
     const base = Attempt(id: 'a', status: AttemptStatus.failed, targetText: 't', targetIpa: 'x');
     expect(base.errorMessage, 'Penilaian gagal. Coba lagi.');
+  });
+
+  test('a realtime attempt.updated ends the poll wait at once', () async {
+    final realtime = FakeRealtimeClient();
+    addTearDown(realtime.dispose);
+    var polls = 0;
+    final c = AttemptCubit(
+      repository: PracticeRepository(
+        dioWith(
+          RouteAdapter({
+            'POST /v1/pronunciation/attempts': (_) async => jsonBody(attemptJson(), 202),
+            'GET /v1/pronunciation/attempts/a1': (_) async =>
+                jsonBody(++polls == 1 ? attemptJson(status: 'done', scored: true) : attemptJson()),
+          }),
+        ),
+      ),
+      recorder: recorder,
+      itemId: 'i1',
+      pollInterval: const Duration(minutes: 1),
+      events: realtime.events,
+    );
+    addTearDown(c.close);
+    await c.startRecording();
+    final stopping = c.stopRecording();
+    await pumpEventQueue();
+    expect(c.state, const AttemptScoring());
+    realtime.emit(const AttemptUpdated(attemptId: 'other', status: 'done'));
+    await pumpEventQueue();
+    expect(polls, 0);
+    realtime.emit(const AttemptUpdated(attemptId: 'a1', status: 'done', score: 75));
+    await stopping;
+    expect(c.state, isA<AttemptScored>());
+    expect(polls, 1);
   });
 }

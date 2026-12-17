@@ -1,6 +1,8 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../core/realtime/events.dart';
+import '../../../core/realtime/realtime_client.dart';
 import '../../practice/data/models.dart';
 import '../data/exam_repository.dart';
 import '../data/models.dart';
@@ -44,6 +46,7 @@ class ExamResultCubit extends Cubit<ExamResultState> {
     required this.sessionId,
     this.pollInterval = const Duration(seconds: 2),
     this.maxPolls = 90,
+    this.events,
   }) : super(const ResultLoading());
 
   static const timeout = 'Penilaian belum selesai. Buka riwayat beberapa saat lagi untuk melihat hasilnya.';
@@ -53,10 +56,25 @@ class ExamResultCubit extends Cubit<ExamResultState> {
   final Duration pollInterval;
   final int maxPolls;
 
+  /// Realtime hints: `exam_session.completed` for this session ends the current wait early.
+  final Stream<RealtimeEvent>? events;
+
   Future<void> load() async {
     emit(const ResultLoading());
+    final signal = EventSignal(
+      events,
+      (e) => (e is ExamSessionCompleted && e.sessionId == sessionId) || e is RealtimeReady,
+    );
+    try {
+      await _load(signal);
+    } finally {
+      await signal.cancel();
+    }
+  }
+
+  Future<void> _load(EventSignal signal) async {
     for (var i = 0; i <= maxPolls; i++) {
-      if (i > 0) await Future<void>.delayed(pollInterval);
+      if (i > 0) await signal.wait(pollInterval);
       if (isClosed) return;
       try {
         final session = await _repository.session(sessionId);

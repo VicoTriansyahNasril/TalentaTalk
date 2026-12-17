@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../core/realtime/realtime_client.dart';
 import '../../../core/ui/layout.dart';
 import '../../practice/presentation/phoneme_feedback.dart';
 import '../../practice/presentation/practice_home_page.dart' show LoadError;
@@ -17,7 +18,16 @@ class ExamResultPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => BlocProvider(
-    create: (context) => ExamResultCubit(repository: context.read<ExamRepository>(), sessionId: sessionId)..load(),
+    create: (context) {
+      final realtime = RealtimeClient.maybeOf(context);
+      return ExamResultCubit(
+        repository: context.read<ExamRepository>(),
+        sessionId: sessionId,
+        events: realtime?.events,
+        pollInterval: Duration(seconds: realtime == null ? 2 : 5),
+        maxPolls: realtime == null ? 90 : 36,
+      )..load();
+    },
     child: const ExamResultView(),
   );
 }

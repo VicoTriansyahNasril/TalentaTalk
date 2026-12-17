@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../core/realtime/realtime_client.dart';
 import '../features/auth/data/auth_repository.dart';
 import '../features/auth/presentation/auth_bloc.dart';
 import '../features/exams/data/exam_repository.dart';
@@ -20,6 +23,7 @@ class TalentaTalkApp extends StatefulWidget {
     required this.practiceRepository,
     required this.examRepository,
     this.recorderFactory = RecordAudioRecorder.new,
+    this.realtimeClient,
   });
 
   final HealthRepository healthRepository;
@@ -28,6 +32,9 @@ class TalentaTalkApp extends StatefulWidget {
   final ExamRepository examRepository;
   final RecorderFactory recorderFactory;
 
+  /// Live events while signed in (scoring results, conversation replies); optional in tests.
+  final RealtimeClient? realtimeClient;
+
   @override
   State<TalentaTalkApp> createState() => _TalentaTalkAppState();
 }
@@ -35,9 +42,28 @@ class TalentaTalkApp extends StatefulWidget {
 class _TalentaTalkAppState extends State<TalentaTalkApp> {
   late final AuthBloc _auth = AuthBloc(widget.authRepository)..add(const AuthStarted());
   late final GoRouter _router = createRouter(_auth);
+  late final StreamSubscription<AuthState> _authSub;
+
+  @override
+  void initState() {
+    super.initState();
+    _authSub = _auth.stream.listen(_syncRealtime);
+  }
+
+  void _syncRealtime(AuthState state) {
+    final realtime = widget.realtimeClient;
+    if (realtime == null) return;
+    if (state is Authenticated) {
+      realtime.connect();
+    } else {
+      realtime.disconnect();
+    }
+  }
 
   @override
   void dispose() {
+    _authSub.cancel();
+    widget.realtimeClient?.disconnect();
     _router.dispose();
     _auth.close();
     super.dispose();
@@ -50,6 +76,7 @@ class _TalentaTalkAppState extends State<TalentaTalkApp> {
         RepositoryProvider.value(value: widget.practiceRepository),
         RepositoryProvider.value(value: widget.examRepository),
         RepositoryProvider<RecorderFactory>.value(value: widget.recorderFactory),
+        if (widget.realtimeClient != null) RepositoryProvider<RealtimeClient>.value(value: widget.realtimeClient!),
       ],
       child: MultiBlocProvider(
         providers: [
