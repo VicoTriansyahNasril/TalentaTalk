@@ -24,27 +24,31 @@ _sym_db = _symbol_database.Default()
 
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x18\x61i/v1/conversation.proto\x12\x05\x61i.v1\"/\n\x04Turn\x12\x19\n\x04role\x18\x01 \x01(\x0e\x32\x0b.ai.v1.Role\x12\x0c\n\x04text\x18\x02 \x01(\t\"r\n\x0cReplyRequest\x12 \n\x04kind\x18\x01 \x01(\x0e\x32\x12.ai.v1.SessionKind\x12\x0f\n\x07\x63ontext\x18\x02 \x01(\t\x12\x1c\n\x07history\x18\x03 \x03(\x0b\x32\x0b.ai.v1.Turn\x12\x11\n\tuser_text\x18\x04 \x01(\t\"D\n\x0cGrammarIssue\x12\x0f\n\x07\x65xcerpt\x18\x01 \x01(\t\x12\x0f\n\x07message\x18\x02 \x01(\t\x12\x12\n\nsuggestion\x18\x03 \x01(\t\"M\n\nReplyChunk\x12\x0f\n\x05\x64\x65lta\x18\x01 \x01(\tH\x00\x12#\n\x08\x66\x65\x65\x64\x62\x61\x63k\x18\x02 \x01(\x0b\x32\x0f.ai.v1.FeedbackH\x00\x42\t\n\x07payload\"_\n\x08\x46\x65\x65\x64\x62\x61\x63k\x12+\n\x0egrammar_issues\x18\x01 \x03(\x0b\x32\x13.ai.v1.GrammarIssue\x12\x0f\n\x07\x63omment\x18\x02 \x01(\t\x12\x15\n\rmodel_version\x18\x03 \x01(\t*f\n\x0bSessionKind\x12\x1c\n\x18SESSION_KIND_UNSPECIFIED\x10\x00\x12\x1d\n\x19SESSION_KIND_CONVERSATION\x10\x01\x12\x1a\n\x16SESSION_KIND_INTERVIEW\x10\x02*?\n\x04Role\x12\x14\n\x10ROLE_UNSPECIFIED\x10\x00\x12\r\n\tROLE_USER\x10\x01\x12\x12\n\x0eROLE_ASSISTANT\x10\x02\x32\x41\n\x0c\x43onversation\x12\x31\n\x05Reply\x12\x13.ai.v1.ReplyRequest\x1a\x11.ai.v1.ReplyChunk0\x01\x62\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x18\x61i/v1/conversation.proto\x12\x05\x61i.v1\"/\n\x04Turn\x12\x19\n\x04role\x18\x01 \x01(\x0e\x32\x0b.ai.v1.Role\x12\x0c\n\x04text\x18\x02 \x01(\t\"\x98\x01\n\x0cReplyRequest\x12 \n\x04kind\x18\x01 \x01(\x0e\x32\x12.ai.v1.SessionKind\x12\x0f\n\x07\x63ontext\x18\x02 \x01(\t\x12\x1c\n\x07history\x18\x03 \x03(\x0b\x32\x0b.ai.v1.Turn\x12\x11\n\tuser_text\x18\x04 \x01(\t\x12\x15\n\rnext_question\x18\x05 \x01(\t\x12\r\n\x05level\x18\x06 \x01(\t\"D\n\x0cGrammarIssue\x12\x0f\n\x07\x65xcerpt\x18\x01 \x01(\t\x12\x0f\n\x07message\x18\x02 \x01(\t\x12\x12\n\nsuggestion\x18\x03 \x01(\t\"M\n\nReplyChunk\x12\x0f\n\x05\x64\x65lta\x18\x01 \x01(\tH\x00\x12#\n\x08\x66\x65\x65\x64\x62\x61\x63k\x18\x02 \x01(\x0b\x32\x0f.ai.v1.FeedbackH\x00\x42\t\n\x07payload\"_\n\x08\x46\x65\x65\x64\x62\x61\x63k\x12+\n\x0egrammar_issues\x18\x01 \x03(\x0b\x32\x13.ai.v1.GrammarIssue\x12\x0f\n\x07\x63omment\x18\x02 \x01(\t\x12\x15\n\rmodel_version\x18\x03 \x01(\t\"t\n\x10SummarizeRequest\x12 \n\x04kind\x18\x01 \x01(\x0e\x32\x12.ai.v1.SessionKind\x12\x0f\n\x07\x63ontext\x18\x02 \x01(\t\x12\x1c\n\x07history\x18\x03 \x03(\x0b\x32\x0b.ai.v1.Turn\x12\x0f\n\x07\x61vg_wpm\x18\x04 \x01(\x02\"d\n\x11SummarizeResponse\x12\x0f\n\x07\x63omment\x18\x01 \x01(\t\x12\x11\n\tstrengths\x18\x02 \x03(\t\x12\x14\n\x0cimprovements\x18\x03 \x03(\t\x12\x15\n\rmodel_version\x18\x04 \x01(\t*f\n\x0bSessionKind\x12\x1c\n\x18SESSION_KIND_UNSPECIFIED\x10\x00\x12\x1d\n\x19SESSION_KIND_CONVERSATION\x10\x01\x12\x1a\n\x16SESSION_KIND_INTERVIEW\x10\x02*?\n\x04Role\x12\x14\n\x10ROLE_UNSPECIFIED\x10\x00\x12\r\n\tROLE_USER\x10\x01\x12\x12\n\x0eROLE_ASSISTANT\x10\x02\x32\x81\x01\n\x0c\x43onversation\x12\x31\n\x05Reply\x12\x13.ai.v1.ReplyRequest\x1a\x11.ai.v1.ReplyChunk0\x01\x12>\n\tSummarize\x12\x17.ai.v1.SummarizeRequest\x1a\x18.ai.v1.SummarizeResponseb\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
 _builder.BuildTopDescriptorsAndMessages(DESCRIPTOR, 'ai.v1.conversation_pb2', _globals)
 if not _descriptor._USE_C_DESCRIPTORS:
   DESCRIPTOR._loaded_options = None
-  _globals['_SESSIONKIND']._serialized_start=446
-  _globals['_SESSIONKIND']._serialized_end=548
-  _globals['_ROLE']._serialized_start=550
-  _globals['_ROLE']._serialized_end=613
+  _globals['_SESSIONKIND']._serialized_start=705
+  _globals['_SESSIONKIND']._serialized_end=807
+  _globals['_ROLE']._serialized_start=809
+  _globals['_ROLE']._serialized_end=872
   _globals['_TURN']._serialized_start=35
   _globals['_TURN']._serialized_end=82
-  _globals['_REPLYREQUEST']._serialized_start=84
-  _globals['_REPLYREQUEST']._serialized_end=198
-  _globals['_GRAMMARISSUE']._serialized_start=200
-  _globals['_GRAMMARISSUE']._serialized_end=268
-  _globals['_REPLYCHUNK']._serialized_start=270
-  _globals['_REPLYCHUNK']._serialized_end=347
-  _globals['_FEEDBACK']._serialized_start=349
-  _globals['_FEEDBACK']._serialized_end=444
-  _globals['_CONVERSATION']._serialized_start=615
-  _globals['_CONVERSATION']._serialized_end=680
+  _globals['_REPLYREQUEST']._serialized_start=85
+  _globals['_REPLYREQUEST']._serialized_end=237
+  _globals['_GRAMMARISSUE']._serialized_start=239
+  _globals['_GRAMMARISSUE']._serialized_end=307
+  _globals['_REPLYCHUNK']._serialized_start=309
+  _globals['_REPLYCHUNK']._serialized_end=386
+  _globals['_FEEDBACK']._serialized_start=388
+  _globals['_FEEDBACK']._serialized_end=483
+  _globals['_SUMMARIZEREQUEST']._serialized_start=485
+  _globals['_SUMMARIZEREQUEST']._serialized_end=601
+  _globals['_SUMMARIZERESPONSE']._serialized_start=603
+  _globals['_SUMMARIZERESPONSE']._serialized_end=703
+  _globals['_CONVERSATION']._serialized_start=875
+  _globals['_CONVERSATION']._serialized_end=1004
 # @@protoc_insertion_point(module_scope)

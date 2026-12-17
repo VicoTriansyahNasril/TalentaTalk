@@ -20,6 +20,10 @@ wav2vec2 = [
     "torch>=2.5",
     "transformers>=4.46",
 ]
+# Real speech-to-text (SPEECH_PROVIDER=whisper). Downloads a model on first start; not installed by default.
+whisper = [
+    "faster-whisper>=1.1",
+]
 
 [project.scripts]
 talentatalk-ai = "talentatalk_ai:main"

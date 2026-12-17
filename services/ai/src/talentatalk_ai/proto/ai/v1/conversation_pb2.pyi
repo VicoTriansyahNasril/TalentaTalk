@@ -34,16 +34,20 @@ class Turn(_message.Message):
     def __init__(self, role: _Optional[_Union[Role, str]] = ..., text: _Optional[str] = ...) -> None: ...
 
 class ReplyRequest(_message.Message):
-    __slots__ = ("kind", "context", "history", "user_text")
+    __slots__ = ("kind", "context", "history", "user_text", "next_question", "level")
     KIND_FIELD_NUMBER: _ClassVar[int]
     CONTEXT_FIELD_NUMBER: _ClassVar[int]
     HISTORY_FIELD_NUMBER: _ClassVar[int]
     USER_TEXT_FIELD_NUMBER: _ClassVar[int]
+    NEXT_QUESTION_FIELD_NUMBER: _ClassVar[int]
+    LEVEL_FIELD_NUMBER: _ClassVar[int]
     kind: SessionKind
     context: str
     history: _containers.RepeatedCompositeFieldContainer[Turn]
     user_text: str
-    def __init__(self, kind: _Optional[_Union[SessionKind, str]] = ..., context: _Optional[str] = ..., history: _Optional[_Iterable[_Union[Turn, _Mapping]]] = ..., user_text: _Optional[str] = ...) -> None: ...
+    next_question: str
+    level: str
+    def __init__(self, kind: _Optional[_Union[SessionKind, str]] = ..., context: _Optional[str] = ..., history: _Optional[_Iterable[_Union[Turn, _Mapping]]] = ..., user_text: _Optional[str] = ..., next_question: _Optional[str] = ..., level: _Optional[str] = ...) -> None: ...
 
 class GrammarIssue(_message.Message):
     __slots__ = ("excerpt", "message", "suggestion")
@@ -72,3 +76,27 @@ class Feedback(_message.Message):
     comment: str
     model_version: str
     def __init__(self, grammar_issues: _Optional[_Iterable[_Union[GrammarIssue, _Mapping]]] = ..., comment: _Optional[str] = ..., model_version: _Optional[str] = ...) -> None: ...
+
+class SummarizeRequest(_message.Message):
+    __slots__ = ("kind", "context", "history", "avg_wpm")
+    KIND_FIELD_NUMBER: _ClassVar[int]
+    CONTEXT_FIELD_NUMBER: _ClassVar[int]
+    HISTORY_FIELD_NUMBER: _ClassVar[int]
+    AVG_WPM_FIELD_NUMBER: _ClassVar[int]
+    kind: SessionKind
+    context: str
+    history: _containers.RepeatedCompositeFieldContainer[Turn]
+    avg_wpm: float
+    def __init__(self, kind: _Optional[_Union[SessionKind, str]] = ..., context: _Optional[str] = ..., history: _Optional[_Iterable[_Union[Turn, _Mapping]]] = ..., avg_wpm: _Optional[float] = ...) -> None: ...
+
+class SummarizeResponse(_message.Message):
+    __slots__ = ("comment", "strengths", "improvements", "model_version")
+    COMMENT_FIELD_NUMBER: _ClassVar[int]
+    STRENGTHS_FIELD_NUMBER: _ClassVar[int]
+    IMPROVEMENTS_FIELD_NUMBER: _ClassVar[int]
+    MODEL_VERSION_FIELD_NUMBER: _ClassVar[int]
+    comment: str
+    strengths: _containers.RepeatedScalarFieldContainer[str]
+    improvements: _containers.RepeatedScalarFieldContainer[str]
+    model_version: str
+    def __init__(self, comment: _Optional[str] = ..., strengths: _Optional[_Iterable[str]] = ..., improvements: _Optional[_Iterable[str]] = ..., model_version: _Optional[str] = ...) -> None: ...

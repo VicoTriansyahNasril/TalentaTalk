@@ -1,12 +1,17 @@
 import pytest
 
 from talentatalk_ai.config import Settings
-from talentatalk_ai.llm import GeminiProvider, OllamaProvider, build_provider
+from talentatalk_ai.llm import FakeLlmProvider, GeminiProvider, OllamaProvider, build_provider
 
 
-def test_defaults_to_ollama():
+def test_defaults_to_fake():
     provider = build_provider(Settings(_env_file=None))
-    assert isinstance(provider, OllamaProvider)
+    assert isinstance(provider, FakeLlmProvider)
+    assert provider.model == "fake-llm-v1"
+
+
+def test_ollama_when_selected():
+    assert isinstance(build_provider(Settings(_env_file=None, llm_provider="ollama")), OllamaProvider)
 
 
 def test_gemini_requires_key():

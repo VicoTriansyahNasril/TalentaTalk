@@ -6,6 +6,8 @@ package ai.v1;
 service Conversation {
   // Streams the assistant reply token by token; the final message carries feedback.
   rpc Reply(ReplyRequest) returns (stream ReplyChunk);
+  // End-of-session feedback (strengths, improvements, interview feedback).
+  rpc Summarize(SummarizeRequest) returns (SummarizeResponse);
 }
 
 enum SessionKind {
@@ -33,6 +35,10 @@ message ReplyRequest {
   repeated Turn history = 3;
   // Latest user utterance (already transcribed).
   string user_text = 4;
+  // Interview only: the question the assistant should ask next; empty = close the interview.
+  string next_question = 5;
+  // Talent level (beginner, intermediate, advanced) to adapt vocabulary; may be empty.
+  string level = 6;
 }
 
 message GrammarIssue {
@@ -52,4 +58,20 @@ message Feedback {
   repeated GrammarIssue grammar_issues = 1;
   string comment = 2;
   string model_version = 3;
+}
+
+message SummarizeRequest {
+  SessionKind kind = 1;
+  string context = 2;
+  // Full transcript of the session.
+  repeated Turn history = 3;
+  // Average words per minute of the spoken turns (0 when nothing was spoken).
+  float avg_wpm = 4;
+}
+
+message SummarizeResponse {
+  string comment = 1;
+  repeated string strengths = 2;
+  repeated string improvements = 3;
+  string model_version = 4;
 }

@@ -7,6 +7,7 @@ import grpc
 from grpc_health.v1 import health, health_pb2, health_pb2_grpc
 
 from talentatalk_ai.config import Settings
+from talentatalk_ai.llm import FakeLlmProvider, LlmProvider, build_provider
 from talentatalk_ai.pronunciation import (
     HeuristicRecognizer,
     PhonemeRecognizer,
@@ -18,8 +19,10 @@ from talentatalk_ai.proto.ai.v1 import (
     pronunciation_pb2_grpc,
     speech_pb2_grpc,
 )
+from talentatalk_ai.services.conversation import ConversationService
 from talentatalk_ai.services.pronunciation import PronunciationService
-from talentatalk_ai.services.stubs import ConversationService, SpeechService
+from talentatalk_ai.services.speech import SpeechService
+from talentatalk_ai.speech import FakeTranscriber, Transcriber, build_transcriber
 
 log = logging.getLogger("talentatalk_ai")
 
@@ -31,8 +34,10 @@ def build_server(
     address: str,
     recognizer: PhonemeRecognizer | None = None,
     max_workers: int = 4,
+    llm: LlmProvider | None = None,
+    transcriber: Transcriber | None = None,
 ) -> tuple[grpc.aio.Server, int, health.aio.HealthServicer]:
-    """`recognizer` must already be loaded; defaults to the heuristic one (tests)."""
+    """`recognizer`/`transcriber` must already be loaded; defaults are the deterministic fakes (tests)."""
     # Inference is CPU bound: it runs in a bounded pool, never on the event loop.
     executor = ThreadPoolExecutor(max_workers=max_workers, thread_name_prefix="inference")
     scorer = PhonemeScorer(recognizer or HeuristicRecognizer())
@@ -43,8 +48,12 @@ def build_server(
         ]
     )
     pronunciation_pb2_grpc.add_PronunciationServicer_to_server(PronunciationService(scorer, executor), server)
-    speech_pb2_grpc.add_SpeechServicer_to_server(SpeechService(), server)
-    conversation_pb2_grpc.add_ConversationServicer_to_server(ConversationService(), server)
+    speech_pb2_grpc.add_SpeechServicer_to_server(
+        SpeechService(transcriber or FakeTranscriber(), executor), server
+    )
+    conversation_pb2_grpc.add_ConversationServicer_to_server(
+        ConversationService(llm or FakeLlmProvider()), server
+    )
 
     health_servicer = health.aio.HealthServicer()
     health_pb2_grpc.add_HealthServicer_to_server(health_servicer, server)
@@ -64,15 +73,22 @@ async def serve(settings: Settings) -> None:
     # Models are loaded once, before the server reports SERVING.
     recognizer = build_recognizer(settings)
     await asyncio.to_thread(recognizer.load)
-    server, port, health_servicer = build_server(settings.ai_grpc_addr, recognizer, settings.max_workers)
+    transcriber = build_transcriber(settings)
+    await asyncio.to_thread(transcriber.load)
+    llm = build_provider(settings)
+    server, port, health_servicer = build_server(
+        settings.ai_grpc_addr, recognizer, settings.max_workers, llm=llm, transcriber=transcriber
+    )
     await server.start()
     await mark_serving(health_servicer)
     log.info(
-        "talentatalk-ai listening on %s (port %d, scorer=%s, llm=%s)",
+        "talentatalk-ai listening on %s (port %d, scorer=%s, speech=%s, llm=%s:%s)",
         settings.ai_grpc_addr,
         port,
         recognizer.model_version,
-        settings.llm_provider,
+        transcriber.model_version,
+        llm.name,
+        llm.model,
     )
 
     stop = asyncio.Event()

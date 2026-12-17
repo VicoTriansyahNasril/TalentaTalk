@@ -40,6 +40,11 @@ class ConversationStub:
                 request_serializer=ai_dot_v1_dot_conversation__pb2.ReplyRequest.SerializeToString,
                 response_deserializer=ai_dot_v1_dot_conversation__pb2.ReplyChunk.FromString,
                 _registered_method=True)
+        self.Summarize = channel.unary_unary(
+                '/ai.v1.Conversation/Summarize',
+                request_serializer=ai_dot_v1_dot_conversation__pb2.SummarizeRequest.SerializeToString,
+                response_deserializer=ai_dot_v1_dot_conversation__pb2.SummarizeResponse.FromString,
+                _registered_method=True)
 
 
 class ConversationServicer:
@@ -53,6 +58,13 @@ class ConversationServicer:
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
+    def Summarize(self, request, context):
+        """End-of-session feedback (strengths, improvements, interview feedback).
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
 
 def add_ConversationServicer_to_server(servicer, server):
     rpc_method_handlers = {
@@ -60,6 +72,11 @@ def add_ConversationServicer_to_server(servicer, server):
                     servicer.Reply,
                     request_deserializer=ai_dot_v1_dot_conversation__pb2.ReplyRequest.FromString,
                     response_serializer=ai_dot_v1_dot_conversation__pb2.ReplyChunk.SerializeToString,
+            ),
+            'Summarize': grpc.unary_unary_rpc_method_handler(
+                    servicer.Summarize,
+                    request_deserializer=ai_dot_v1_dot_conversation__pb2.SummarizeRequest.FromString,
+                    response_serializer=ai_dot_v1_dot_conversation__pb2.SummarizeResponse.SerializeToString,
             ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
@@ -90,6 +107,33 @@ class Conversation:
             '/ai.v1.Conversation/Reply',
             ai_dot_v1_dot_conversation__pb2.ReplyRequest.SerializeToString,
             ai_dot_v1_dot_conversation__pb2.ReplyChunk.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def Summarize(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/ai.v1.Conversation/Summarize',
+            ai_dot_v1_dot_conversation__pb2.SummarizeRequest.SerializeToString,
+            ai_dot_v1_dot_conversation__pb2.SummarizeResponse.FromString,
             options,
             channel_credentials,
             insecure,
