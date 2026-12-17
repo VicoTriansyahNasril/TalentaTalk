@@ -5,7 +5,9 @@ Project context for AI agents working in this repository.
 ## Overview
 TalentaTalk v2: AI-assisted English practice (pronunciation + conversation/interview) for "talents",
 organised in organizations. Rebuild of a Flutter + React + FastAPI v1. Design source of truth:
-`docs/superpowers/specs/2026-12-17-talentatalk-design.md` (Indonesian). Current milestone: M1 (orgs & auth) done; plan in `docs/superpowers/plans/2026-12-17-m1-orgs-auth.md`.
+`docs/superpowers/specs/2026-12-17-talentatalk-design.md` (Indonesian). M1 (orgs & auth) done (`docs/superpowers/plans/2026-12-17-m1-orgs-auth.md`). Current milestone: M2
+(materials), plan `docs/superpowers/plans/2026-12-17-m2-materials.md` — code complete; DB-backed API
+tests and the E2E check have not been run yet.
 
 ## Architecture
 - `apps/mobile` — Flutter talent app. Feature-first: `lib/features/<feature>/{data,presentation}`,
@@ -42,7 +44,9 @@ organised in organizations. Rebuild of a Flutter + React + FastAPI v1. Design so
   login role `tt_test_app`. Override with `TEST_DATABASE_URL` / `TEST_REDIS_URL`.
 - `just test` (cargo test, pytest, vitest, flutter test) and `just lint` (clippy -D warnings, ruff,
   oxlint + tsc, flutter analyze). Run both before committing.
-- Rust toolchain lives under `/opt/homebrew/opt/rustup/bin` (rustup via Homebrew).
+- Rust toolchain lives under `/opt/homebrew/opt/rustup/bin` (rustup via Homebrew); `build.rs` needs
+  `protoc` (`/opt/homebrew/bin`) on PATH.
+- `just gen-api` = `cargo run -- export-openapi` (static, no DB/server) + `openapi-typescript`.
 
 ## Risky / sensitive areas
 - Multi-tenancy: every org-owned row has `organization_id`; isolation is enforced in the API (JWT
@@ -55,6 +59,17 @@ organised in organizations. Rebuild of a Flutter + React + FastAPI v1. Design so
   - Pre-auth lookups (login, refresh, email uniqueness) use the SECURITY DEFINER functions in the
     migrations; don't add new ones without a reason, and never return password hashes to callers
     other than login.
+- Materials (M2, `src/materials/`, `src/catalog.rs`): `organization_id NULL` = global content.
+  Org admins write only their own org's rows (via `db::scoped`) and see global rows read-only;
+  platform admins write only global rows (via `db::platform`). Every admin write is audited in the
+  same transaction (`materials::Ctx::audit`). A foreign or global id in an org-admin write is 404,
+  never 403. RLS (migration `..._materials.sql`) enforces the same split. Talents read only through
+  `/v1/catalog/*`.
+- Ordered lists (exam items per set, interview questions per owner) keep dense positions 1..n.
+  Every list mutation first takes `materials::List::lock` (transaction advisory lock), before any
+  row lock, then appends/compacts/reorders. Reorder takes the full id list (`PUT …/order`); a
+  missing/extra/duplicate id is 409 "Urutan sudah berubah, muat ulang". The position unique
+  constraints are `DEFERRABLE` so one `UPDATE … FROM unnest(ids) WITH ORDINALITY` can permute.
 - Migrations are owned by `services/api/migrations` (sqlx). Only additive changes once released
   (old mobile versions stay in the wild). Never edit an applied migration.
 - The AI service must stay stateless: no DB access, no credentials besides the LLM key, no session

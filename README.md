@@ -41,11 +41,27 @@ Volume Postgres yang dibuat sebelum M1 belum punya role `talentatalk_app`; jalan
 2. Admin organisasi menambah talenta satu per satu atau mengimpor CSV/XLSX (unduh templatnya dulu).
 3. Talenta masuk di aplikasi mobile dengan email dan kata sandi yang diberikan.
 
+### Materi (M2)
+
+- Admin platform mengelola materi **global** (terlihat oleh semua organisasi, hanya baca bagi
+  mereka); admin organisasi mengelola materi organisasinya sendiri.
+- Menu admin: Materi Pengucapan (fonem/kata/kalimat + IPA), Set Ujian (soal berurutan),
+  Topik Percakapan (per level), dan Pertanyaan Wawancara (daftar berurutan). Masing-masing bisa
+  diimpor dari CSV/XLSX dengan templat yang tersedia; satu baris salah = tidak ada yang disimpan.
+- Urutan diubah dengan tombol naik/turun; bila daftar sudah berubah di tempat lain, muncul pesan
+  "Urutan sudah berubah, muat ulang" dan daftar dimuat ulang.
+- Aplikasi mobile akan membaca materi lewat `/v1/catalog/*` (hanya materi aktif, milik organisasi
+  sendiri + global) mulai M3.
+
 ## Status
 
 - **M0 (fondasi)** selesai: kerangka keempat bagian, health check, kontrak awal, dan CI.
 - **M1 (organisasi & akun)** selesai: login (JWT ES256 15 menit + refresh token berotasi),
   Row-Level Security per organisasi, manajemen organisasi untuk admin platform, manajemen dan
   impor talenta untuk admin organisasi, serta login/logout di aplikasi mobile.
+- **M2 (materi)** kode selesai: materi pengucapan, set ujian, topik percakapan dan pertanyaan
+  wawancara (CRUD, aktif/nonaktif, pengurutan atomik, impor massal dengan templat) di API dan
+  dashboard admin, plus katalog baca-saja untuk talenta. Tes integrasi API (butuh Postgres) dan
+  uji end-to-end belum dijalankan.
 
 Tahapan berikutnya ada di dokumen desain §8.
