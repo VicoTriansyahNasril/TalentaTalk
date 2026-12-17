@@ -11,6 +11,7 @@ use tokio::task::JoinHandle;
 use uuid::Uuid;
 
 use crate::{
+    conversation,
     db::Tx,
     practice::{attempts::AttemptError, score_job},
     scoring::ScoreError,
@@ -93,6 +94,8 @@ pub async fn run_once(state: &AppState, limit: i64) -> anyhow::Result<usize> {
         let id = job.id;
         let result = match job.kind.as_str() {
             score_job::KIND => score_job::process(state, &job).await,
+            conversation::reply_job::KIND => conversation::reply_job::process(state, &job).await,
+            conversation::summary_job::KIND => conversation::summary_job::process(state, &job).await,
             other => Err(anyhow::anyhow!("unknown job kind {other}")),
         };
         if let Err(err) = result {

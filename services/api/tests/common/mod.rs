@@ -529,3 +529,203 @@ impl TestCtx {
         }
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Conversation helpers (M5).
+
+use talentatalk_api::conversation::ai::{
+    ConversationAi, GrammarIssue, ReplyEvent, ReplyInput, ReplyStream, SummaryInput, SummaryOutput,
+    TranscribeInput, Transcript, TurnFeedback,
+};
+
+/// Conversation AI double: deterministic replies, configurable failures, records calls.
+pub struct FakeConversationAi {
+    pub transcript: std::sync::Mutex<Result<Transcript, ScoreError>>,
+    /// Error returned instead of a reply (after one delta when `break_mid_stream`).
+    pub reply_error: std::sync::Mutex<Option<ScoreError>>,
+    pub break_mid_stream: std::sync::atomic::AtomicBool,
+    pub summary: std::sync::Mutex<Result<SummaryOutput, ScoreError>>,
+    pub replies: std::sync::Mutex<Vec<ReplyInput>>,
+    pub transcribe_calls: AtomicUsize,
+    pub summarize_calls: AtomicUsize,
+}
+
+impl FakeConversationAi {
+    pub fn new() -> Arc<Self> {
+        Arc::new(Self {
+            transcript: std::sync::Mutex::new(Ok(Transcript {
+                text: "I worked on payments.".into(),
+                speech_seconds: 2.0,
+                words_per_minute: 120.0,
+                model_version: "fake-stt".into(),
+            })),
+            reply_error: std::sync::Mutex::new(None),
+            break_mid_stream: std::sync::atomic::AtomicBool::new(false),
+            summary: std::sync::Mutex::new(Ok(SummaryOutput {
+                comment: "Bagus".into(),
+                strengths: vec!["Lancar".into()],
+                improvements: vec!["Contoh konkret".into()],
+                model_version: "fake-llm".into(),
+            })),
+            replies: std::sync::Mutex::new(Vec::new()),
+            transcribe_calls: AtomicUsize::new(0),
+            summarize_calls: AtomicUsize::new(0),
+        })
+    }
+
+    pub fn reply_calls(&self) -> usize {
+        self.replies.lock().unwrap().len()
+    }
+
+    /// The reply text the fake produces for `input`.
+    pub fn reply_text(input: &ReplyInput) -> String {
+        match (&input.next_question, input.kind) {
+            (Some(q), _) => format!("Good answer. Next question: {q}"),
+            (None, talentatalk_api::conversation::ConversationKind::Interview) => {
+                "Thank you, that was the last question.".into()
+            }
+            (None, _) => "Nice. Tell me more.".into(),
+        }
+    }
+}
+
+impl ConversationAi for FakeConversationAi {
+    fn transcribe(
+        &self,
+        _input: TranscribeInput,
+    ) -> futures::future::BoxFuture<'_, Result<Transcript, ScoreError>> {
+        Box::pin(async move {
+            self.transcribe_calls.fetch_add(1, Ordering::SeqCst);
+            self.transcript.lock().unwrap().clone()
+        })
+    }
+
+    fn reply(&self, input: ReplyInput) -> futures::future::BoxFuture<'_, Result<ReplyStream, ScoreError>> {
+        Box::pin(async move {
+            self.replies.lock().unwrap().push(input.clone());
+            let error = self.reply_error.lock().unwrap().clone();
+            let mid = self.break_mid_stream.load(Ordering::SeqCst);
+            let text = Self::reply_text(&input);
+            let mut events: Vec<Result<ReplyEvent, ScoreError>> = Vec::new();
+            match error {
+                Some(err) if !mid => return Err(err),
+                Some(err) => {
+                    events.push(Ok(ReplyEvent::Delta("Partial ".into())));
+                    events.push(Err(err));
+                }
+                None => {
+                    for word in text.split_inclusive(' ') {
+                        events.push(Ok(ReplyEvent::Delta(word.to_owned())));
+                    }
+                    let lower = input.user_text.chars().next().is_some_and(char::is_lowercase);
+                    events.push(Ok(ReplyEvent::Feedback(TurnFeedback {
+                        grammar_issues: if lower {
+                            vec![GrammarIssue {
+                                excerpt: input.user_text.split(' ').next().unwrap_or_default().into(),
+                                message: "Awali kalimat dengan huruf kapital".into(),
+                                suggestion: "Kapital".into(),
+                            }]
+                        } else {
+                            vec![]
+                        },
+                        comment: "Ok".into(),
+                        model_version: "fake-llm".into(),
+                    })));
+                }
+            }
+            Ok(futures::StreamExt::boxed(futures::stream::iter(events)))
+        })
+    }
+
+    fn summarize(
+        &self,
+        _input: SummaryInput,
+    ) -> futures::future::BoxFuture<'_, Result<SummaryOutput, ScoreError>> {
+        Box::pin(async move {
+            self.summarize_calls.fetch_add(1, Ordering::SeqCst);
+            self.summary.lock().unwrap().clone()
+        })
+    }
+}
+
+fn turn_multipart(text: Option<&str>, audio: Option<&[u8]>) -> Vec<u8> {
+    let mut body = Vec::new();
+    if let Some(text) = text {
+        body.extend_from_slice(
+            format!("--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"text\"\r\n\r\n{text}\r\n")
+                .as_bytes(),
+        );
+    }
+    if let Some(audio) = audio {
+        body.extend_from_slice(
+            format!(
+                "--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"audio\"; filename=\"turn.wav\"\r\nContent-Type: audio/wav\r\n\r\n"
+            )
+            .as_bytes(),
+        );
+        body.extend_from_slice(audio);
+        body.extend_from_slice(b"\r\n");
+    }
+    body.extend_from_slice(format!("--{BOUNDARY}--\r\n").as_bytes());
+    body
+}
+
+impl TestCtx {
+    /// Rebuilds the router over the same database with another conversation AI.
+    pub fn with_conversation_ai(mut self, ai: Arc<dyn ConversationAi>) -> Self {
+        self.state = self.state.clone().with_conversation_ai(ai);
+        let config = self.state.config.clone();
+        self.router = router(self.state.clone(), &config)
+            .layer(MockConnectInfo(std::net::SocketAddr::from(([10, 0, 0, 1], 4000))));
+        self
+    }
+
+    /// Creates a conversation topic as `auth` (an admin); returns its id.
+    pub async fn topic(&self, auth: &str, title: &str, level: &str) -> String {
+        let (status, body) = self
+            .call(
+                Method::POST,
+                "/v1/conversation-topics",
+                auth,
+                Some(serde_json::json!({"title": title, "description": "Talk about it", "level": level})),
+            )
+            .await;
+        assert_eq!(status, StatusCode::CREATED, "{body}");
+        body["id"].as_str().unwrap().to_owned()
+    }
+
+    /// Creates an interview question as `auth` (an admin).
+    pub async fn question(&self, auth: &str, question: &str) {
+        let (status, body) = self
+            .call(
+                Method::POST,
+                "/v1/interview-questions",
+                auth,
+                Some(serde_json::json!({"question": question, "position_tag": "Backend"})),
+            )
+            .await;
+        assert_eq!(status, StatusCode::CREATED, "{body}");
+    }
+
+    /// `POST /v1/conversations/{id}/turns` with optional `text` / `audio` parts.
+    pub async fn send_turn(
+        &self,
+        auth: &str,
+        session: &str,
+        text: Option<&str>,
+        audio: Option<&[u8]>,
+    ) -> (StatusCode, Value) {
+        let req = Request::builder()
+            .method(Method::POST)
+            .uri(format!("/v1/conversations/{session}/turns"))
+            .header("authorization", auth)
+            .header(
+                "content-type",
+                format!("multipart/form-data; boundary={BOUNDARY}"),
+            )
+            .body(Body::from(turn_multipart(text, audio)))
+            .unwrap();
+        let (status, _, body) = self.send(req).await;
+        (status, body)
+    }
+}

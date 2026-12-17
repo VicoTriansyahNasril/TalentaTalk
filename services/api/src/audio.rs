@@ -48,6 +48,11 @@ fn u32_at(b: &[u8], at: usize) -> Option<u32> {
 
 /// Parses the RIFF chunk list (skipping unknown chunks such as `LIST`) and checks the format.
 pub fn inspect_wav(bytes: &[u8]) -> Result<WavInfo, AudioError> {
+    inspect_wav_max(bytes, MAX_DURATION_MS)
+}
+
+/// [`inspect_wav`] with another maximum duration (conversation turns allow longer answers).
+pub fn inspect_wav_max(bytes: &[u8], max_duration_ms: u32) -> Result<WavInfo, AudioError> {
     if bytes.len() < 12 || &bytes[0..4] != b"RIFF" || &bytes[8..12] != b"WAVE" {
         return Err(AudioError::NotWav);
     }
@@ -83,7 +88,7 @@ pub fn inspect_wav(bytes: &[u8]) -> Result<WavInfo, AudioError> {
                 if duration_ms < MIN_DURATION_MS {
                     return Err(AudioError::TooShort);
                 }
-                if duration_ms > MAX_DURATION_MS {
+                if duration_ms > max_duration_ms {
                     return Err(AudioError::TooLong);
                 }
                 return Ok(WavInfo {

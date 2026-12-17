@@ -198,3 +198,59 @@ async fn socket_closes_when_the_token_expires() {
     let _ = socket.send(Message::Close(None)).await;
     ctx.cleanup().await;
 }
+
+#[tokio::test]
+async fn conversation_reply_is_streamed() {
+    let Some(ctx) = common::setup().await else { return };
+    let ctx = ctx.with_conversation_ai(common::FakeConversationAi::new());
+    let url = serve(&ctx).await;
+    let (org, admin) = ctx.org_admin("Org A").await;
+    let talent = ctx.talent(org, "t@a.test").await;
+    let topic = ctx.topic(&admin, "Remote work", "beginner").await;
+    let (_, session) = ctx
+        .call(
+            Method::POST,
+            "/v1/conversations",
+            &talent,
+            Some(json!({"kind": "conversation", "topic_id": topic})),
+        )
+        .await;
+    let id = session["id"].as_str().unwrap().to_owned();
+    let mut socket = open(&url, Some(&talent)).await.unwrap();
+    let (_, turn) = ctx.send_turn(&talent, &id, None, Some(&common::wav())).await;
+    ctx.drain_jobs().await;
+
+    let transcript = next_json(&mut socket).await.unwrap();
+    assert_eq!(transcript["type"], "conversation.transcript");
+    assert_eq!(transcript["turn"]["text"], "I worked on payments.");
+    let mut text = String::new();
+    loop {
+        let event = next_json(&mut socket).await.expect("reply events");
+        match event["type"].as_str().unwrap() {
+            "conversation.delta" => {
+                assert_eq!(event["reply_to"], turn["id"]);
+                text.push_str(event["delta"].as_str().unwrap());
+            }
+            "conversation.reply" => {
+                assert_eq!(event["session_id"], id.as_str());
+                assert_eq!(event["user_turn"]["status"], "done");
+                assert_eq!(event["assistant_turn"]["text"], text.trim());
+                break;
+            }
+            other => panic!("unexpected {other}"),
+        }
+    }
+    assert_eq!(text, "Nice. Tell me more.");
+
+    ctx.call(
+        Method::POST,
+        &format!("/v1/conversations/{id}/end"),
+        &talent,
+        None,
+    )
+    .await;
+    ctx.drain_jobs().await;
+    let done = next_json(&mut socket).await.unwrap();
+    assert_eq!(done, json!({"type": "conversation.completed", "session_id": id}));
+    ctx.cleanup().await;
+}

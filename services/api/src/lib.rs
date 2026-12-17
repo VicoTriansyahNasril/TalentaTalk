@@ -60,6 +60,7 @@ pub fn router(state: AppState, config: &Config) -> Router {
         .merge(catalog::router())
         .merge(practice::router())
         .merge(assessment::router())
+        .merge(conversation::router())
         .route("/ws", get(realtime::ws::upgrade));
 
     let cors = CorsLayer::new()
