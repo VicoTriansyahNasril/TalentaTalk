@@ -108,6 +108,7 @@ pub async fn setup() -> Option<TestCtx> {
         .await
         .unwrap();
 
+    let keys = talentatalk_api::auth::jwt::generate_pem_pair().unwrap();
     let config = Config {
         addr: "127.0.0.1:0".parse().unwrap(),
         database_url: String::new(),
@@ -116,8 +117,8 @@ pub async fn setup() -> Option<TestCtx> {
         ai_grpc_url: "http://127.0.0.1:1".into(),
         cors_origins: vec!["http://localhost:5174".into()],
         migrate_on_start: false,
-        jwt_private_key_pem: include_str!("../fixtures/jwt-test-key.pem").into(),
-        jwt_public_key_pem: include_str!("../fixtures/jwt-test-pub.pem").into(),
+        jwt_private_key_pem: keys.0,
+        jwt_public_key_pem: keys.1,
         cookie_secure: true,
         trust_proxy: false,
         redis_namespace: db_name.clone(),

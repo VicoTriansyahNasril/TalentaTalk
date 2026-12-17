@@ -35,6 +35,40 @@ pub struct JwtKeys {
     decoding: DecodingKey,
 }
 
+/// Generates a fresh ES256 (P-256) key pair as `(PKCS#8 private PEM, SPKI public PEM)`.
+/// Used by `talentatalk-api gen-jwt-key` and by tests (no key material lives in the repo).
+pub fn generate_pem_pair() -> Result<(String, String)> {
+    use aws_lc_rs::{
+        encoding::{AsDer, PublicKeyX509Der},
+        signature::{ECDSA_P256_SHA256_FIXED_SIGNING, EcdsaKeyPair, KeyPair},
+    };
+    let pair = EcdsaKeyPair::generate(&ECDSA_P256_SHA256_FIXED_SIGNING)
+        .map_err(|_| anyhow::anyhow!("EC key generation failed"))?;
+    let private = pair
+        .to_pkcs8v1()
+        .map_err(|_| anyhow::anyhow!("PKCS#8 encoding failed"))?;
+    let public: PublicKeyX509Der<'static> = pair
+        .public_key()
+        .as_der()
+        .map_err(|_| anyhow::anyhow!("SPKI encoding failed"))?;
+    Ok((
+        pem("PRIVATE KEY", private.as_ref()),
+        pem("PUBLIC KEY", public.as_ref()),
+    ))
+}
+
+fn pem(label: &str, der: &[u8]) -> String {
+    use base64::{Engine, engine::general_purpose::STANDARD};
+    let b64 = STANDARD.encode(der);
+    let mut out = format!("-----BEGIN {label}-----\n");
+    for chunk in b64.as_bytes().chunks(64) {
+        out.push_str(std::str::from_utf8(chunk).unwrap_or_default());
+        out.push('\n');
+    }
+    out.push_str(&format!("-----END {label}-----\n"));
+    out
+}
+
 impl JwtKeys {
     pub fn from_pem(private_pem: &str, public_pem: &str) -> Result<Self> {
         Ok(Self {
@@ -78,11 +112,14 @@ pub(crate) mod tests {
     use super::*;
 
     pub fn test_keys() -> JwtKeys {
-        JwtKeys::from_pem(
-            include_str!("../../tests/fixtures/jwt-test-key.pem"),
-            include_str!("../../tests/fixtures/jwt-test-pub.pem"),
-        )
-        .unwrap()
+        let (private, public) = generate_pem_pair().unwrap();
+        JwtKeys::from_pem(&private, &public).unwrap()
+    }
+
+    #[test]
+    fn keys_from_another_pair_do_not_verify() {
+        let token = test_keys().issue(Uuid::now_v7(), None, Role::Talent).unwrap();
+        assert!(matches!(test_keys().verify(&token), Err(ApiError::Unauthorized)));
     }
 
     #[test]

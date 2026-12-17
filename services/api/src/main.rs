@@ -16,6 +16,15 @@ async fn main() -> Result<()> {
         return Ok(());
     }
 
+    // `talentatalk-api gen-jwt-key` prints a fresh ES256 key pair as .env lines.
+    if args.get(1).map(String::as_str) == Some("gen-jwt-key") {
+        let (private, public) = talentatalk_api::auth::jwt::generate_pem_pair()?;
+        let one_line = |pem: &str| pem.trim_end().replace('\n', "\\n");
+        println!("JWT_PRIVATE_KEY=\"{}\"", one_line(&private));
+        println!("JWT_PUBLIC_KEY=\"{}\"", one_line(&public));
+        return Ok(());
+    }
+
     let _ = dotenvy::from_filename("../../.env");
     let _ = dotenvy::dotenv();
 

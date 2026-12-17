@@ -4,6 +4,7 @@ use talentatalk_api::{config::Config, router, state::AppState};
 use tower::ServiceExt;
 
 fn test_config() -> Config {
+    let keys = talentatalk_api::auth::jwt::generate_pem_pair().unwrap();
     Config {
         addr: "127.0.0.1:0".parse().unwrap(),
         database_url: "postgres://nobody:nothing@127.0.0.1:1/none".into(),
@@ -12,8 +13,8 @@ fn test_config() -> Config {
         cors_origins: vec!["http://localhost:5174".into()],
         migrate_on_start: false,
         migration_database_url: None,
-        jwt_private_key_pem: include_str!("fixtures/jwt-test-key.pem").into(),
-        jwt_public_key_pem: include_str!("fixtures/jwt-test-pub.pem").into(),
+        jwt_private_key_pem: keys.0,
+        jwt_public_key_pem: keys.1,
         cookie_secure: true,
         trust_proxy: false,
         redis_namespace: "tt".into(),

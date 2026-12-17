@@ -24,14 +24,9 @@ logs *args:
 db-roles:
     {{compose}} exec -T postgres sh -c 'psql -v ON_ERROR_STOP=1 -v app_password="$APP_DB_PASSWORD" -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f /docker-entrypoint-roles.sql'
 
-# Generate an ES256 key pair for access tokens; paste the output into .env.
+# Generate an ES256 key pair for access tokens; paste the two lines into .env.
 gen-jwt-key:
-    #!/usr/bin/env sh
-    set -eu
-    key=$(openssl ecparam -name prime256v1 -genkey -noout | openssl pkcs8 -topk8 -nocrypt)
-    pub=$(printf '%s\n' "$key" | openssl ec -pubout 2>/dev/null)
-    printf 'JWT_PRIVATE_KEY="%s"\n' "$(printf '%s' "$key" | awk 'BEGIN{ORS="\\n"}1')"
-    printf 'JWT_PUBLIC_KEY="%s"\n' "$(printf '%s' "$pub" | awk 'BEGIN{ORS="\\n"}1')"
+    cd services/api && cargo run -q -- gen-jwt-key
 
 # Create the first platform admin from PLATFORM_ADMIN_EMAIL / _NAME / _PASSWORD.
 seed-admin:
