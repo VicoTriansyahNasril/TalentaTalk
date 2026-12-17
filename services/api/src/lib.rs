@@ -87,6 +87,7 @@ pub fn router(state: AppState, config: &Config) -> Router {
     Router::new()
         .route("/health", get(routes::health::health))
         .route("/ready", get(routes::health::ready))
+        .route("/metrics", get(routes::metrics::metrics))
         .nest("/v1", v1)
         .with_state(state)
         .layer(TimeoutLayer::with_status_code(

@@ -21,6 +21,7 @@ fn test_config() -> Config {
         job_runner_enabled: false,
         job_concurrency: 1,
         retention: Default::default(),
+        metrics_token: None,
         storage: talentatalk_api::storage::StorageConfig {
             endpoint: "http://127.0.0.1:1".into(),
             ..Default::default()

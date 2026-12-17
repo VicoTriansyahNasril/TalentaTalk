@@ -35,6 +35,8 @@ pub struct Config {
     pub storage: StorageConfig,
     /// How long finished jobs and recordings are kept.
     pub retention: RetentionConfig,
+    /// Enables `GET /metrics` for scrapers presenting this bearer token (`METRICS_TOKEN`).
+    pub metrics_token: Option<Secret>,
 }
 
 /// Retention windows in days (`JOB_RETENTION_DAYS`, `FAILED_JOB_RETENTION_DAYS`,
@@ -87,6 +89,10 @@ impl Config {
                 failed_job_days: days_var("FAILED_JOB_RETENTION_DAYS", 30)?,
                 audio_days: days_var("AUDIO_RETENTION_DAYS", 90)?,
             },
+            metrics_token: env::var("METRICS_TOKEN")
+                .ok()
+                .filter(|t| !t.trim().is_empty())
+                .map(Secret),
         })
     }
 }

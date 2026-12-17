@@ -11,7 +11,7 @@ use crate::{
     materials::{self, exams, import as material_import, interview, pronunciation, topics},
     orgs,
     practice::attempts,
-    routes::health,
+    routes::{health, metrics},
     scoring, talents,
 };
 
@@ -21,6 +21,7 @@ use crate::{
     paths(
         health::health,
         health::ready,
+        metrics::metrics,
         auth::login,
         auth::refresh_session,
         auth::logout,

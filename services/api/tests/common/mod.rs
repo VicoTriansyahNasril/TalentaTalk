@@ -127,6 +127,7 @@ pub async fn setup() -> Option<TestCtx> {
         job_runner_enabled: false,
         job_concurrency: 4,
         retention: Default::default(),
+        metrics_token: None,
         storage: talentatalk_api::storage::StorageConfig::memory(),
     };
     let store = std::sync::Arc::new(talentatalk_api::storage::MemoryStore::default());
@@ -425,6 +426,16 @@ impl TestCtx {
     pub fn with_scorer(mut self, scorer: Arc<dyn Scorer>) -> Self {
         self.state = self.state.clone().with_scorer(scorer);
         let config = self.state.config.clone();
+        self.router = router(self.state.clone(), &config)
+            .layer(MockConnectInfo(std::net::SocketAddr::from(([10, 0, 0, 1], 4000))));
+        self
+    }
+
+    /// Same context with a changed configuration (router rebuilt).
+    pub fn with_config(mut self, change: impl FnOnce(&mut Config)) -> Self {
+        let mut config = (*self.state.config).clone();
+        change(&mut config);
+        self.state.config = Arc::new(config.clone());
         self.router = router(self.state.clone(), &config)
             .layer(MockConnectInfo(std::net::SocketAddr::from(([10, 0, 0, 1], 4000))));
         self
