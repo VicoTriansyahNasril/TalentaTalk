@@ -78,10 +78,13 @@ async fn placement_set(tx: &mut Tx, org: Uuid) -> Result<Option<Uuid>, sqlx::Err
     .await
 }
 
+/// (status, score, level, created_at, session_id) of a `placement_tests` row.
+type PlacementRow = (String, Option<f32>, TopicLevel, DateTime<Utc>, Option<Uuid>);
+
 async fn load_status(tx: &mut Tx, org: Uuid, user: Uuid) -> Result<PlacementStatus, sqlx::Error> {
     let available = placement_set(tx, org).await?.is_some();
     // Newest completed result wins; a skip only counts when nothing was completed.
-    let current: Option<(String, Option<f32>, TopicLevel, DateTime<Utc>, Option<Uuid>)> = sqlx::query_as(
+    let current: Option<PlacementRow> = sqlx::query_as(
         "SELECT status, score, level, created_at, session_id FROM placement_tests
          WHERE user_id = $1
          ORDER BY (status = 'completed') DESC, id DESC
