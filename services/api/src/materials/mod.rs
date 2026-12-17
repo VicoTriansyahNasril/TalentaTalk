@@ -215,6 +215,72 @@ pub fn check_permutation(current: &[Uuid], ids: &[Uuid]) -> Result<(), ApiError>
     Ok(())
 }
 
+/// One ordered list: `table` rows matching `filter` (an SQL predicate over `$1`, the list key).
+/// Both are compile-time constants, never user input.
+#[derive(Debug, Clone, Copy)]
+pub struct List {
+    pub table: &'static str,
+    pub filter: &'static str,
+    pub key: Option<Uuid>,
+}
+
+impl List {
+    /// Takes the list lock; every other method assumes it is held.
+    pub async fn lock(&self, tx: &mut Tx) -> Result<(), ApiError> {
+        lock_list(tx, self.table, self.key).await
+    }
+
+    /// Position for an appended row (`max + 1`).
+    pub async fn next_position(&self, tx: &mut Tx) -> Result<i32, ApiError> {
+        let next: i32 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+            "SELECT (coalesce(max(position), 0) + 1)::int FROM {} WHERE {}",
+            self.table, self.filter
+        )))
+        .bind(self.key)
+        .fetch_one(&mut **tx)
+        .await?;
+        Ok(next)
+    }
+
+    /// Closes the gap left by a deleted row at `removed`.
+    pub async fn compact(&self, tx: &mut Tx, removed: i32) -> Result<(), ApiError> {
+        sqlx::query(sqlx::AssertSqlSafe(format!(
+            "UPDATE {} SET position = position - 1 WHERE {} AND position > $2",
+            self.table, self.filter
+        )))
+        .bind(self.key)
+        .bind(removed)
+        .execute(&mut **tx)
+        .await?;
+        Ok(())
+    }
+
+    /// Validates `ids` against the current members (409 when stale) and permutes positions in
+    /// one statement (the unique constraint is checked at the end of the statement).
+    pub async fn reorder(&self, tx: &mut Tx, ids: &[Uuid]) -> Result<(), ApiError> {
+        let current: Vec<Uuid> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+            "SELECT id FROM {} WHERE {} ORDER BY position",
+            self.table, self.filter
+        )))
+        .bind(self.key)
+        .fetch_all(&mut **tx)
+        .await?;
+        check_permutation(&current, ids)?;
+        sqlx::query(sqlx::AssertSqlSafe(format!(
+            "UPDATE {table} t SET position = o.ord::int, updated_at = now()
+             FROM unnest($2::uuid[]) WITH ORDINALITY AS o(id, ord)
+             WHERE t.id = o.id AND {filter} AND t.position <> o.ord::int",
+            table = self.table,
+            filter = self.filter
+        )))
+        .bind(self.key)
+        .bind(ids)
+        .execute(&mut **tx)
+        .await?;
+        Ok(())
+    }
+}
+
 /// Body of `PUT …/order`.
 #[derive(Debug, Deserialize, ToSchema)]
 pub struct ReorderRequest {
