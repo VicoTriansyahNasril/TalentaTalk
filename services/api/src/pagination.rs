@@ -20,18 +20,28 @@ pub struct PageQuery {
 
 impl PageQuery {
     pub fn limit(&self) -> i64 {
-        self.limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT)
+        clamp_limit(self.limit)
     }
 
     /// `%term%` pattern with LIKE wildcards escaped, or `None` for an empty search.
     pub fn pattern(&self) -> Option<String> {
-        let q = self.q.as_deref()?.trim();
-        if q.is_empty() {
-            return None;
-        }
-        let escaped = q.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_");
-        Some(format!("%{escaped}%"))
+        like_pattern(self.q.as_deref())
     }
+}
+
+/// Page size within 1–100 (default 20).
+pub fn clamp_limit(limit: Option<i64>) -> i64 {
+    limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT)
+}
+
+/// `%term%` pattern with LIKE wildcards escaped, or `None` for an empty search.
+pub fn like_pattern(q: Option<&str>) -> Option<String> {
+    let q = q?.trim();
+    if q.is_empty() {
+        return None;
+    }
+    let escaped = q.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_");
+    Some(format!("%{escaped}%"))
 }
 
 #[derive(Debug, Serialize, ToSchema)]

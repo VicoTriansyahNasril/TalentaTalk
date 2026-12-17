@@ -3,6 +3,7 @@ pub mod auth;
 pub mod config;
 pub mod db;
 pub mod error;
+pub mod materials;
 pub mod openapi;
 pub mod orgs;
 pub mod pagination;
@@ -46,7 +47,8 @@ pub fn router(state: AppState, config: &Config) -> Router {
         )
         .merge(auth::routes::router())
         .merge(orgs::router())
-        .merge(talents::router());
+        .merge(talents::router())
+        .merge(materials::router());
 
     let cors = CorsLayer::new()
         .allow_origin(AllowOrigin::list(origins))

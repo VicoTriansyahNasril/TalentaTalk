@@ -6,6 +6,7 @@ use utoipa::{
 use crate::{
     auth::{jwt::Role, routes as auth},
     error::{FieldError, Problem},
+    materials::{self, pronunciation},
     orgs,
     routes::health,
     talents,
@@ -34,6 +35,11 @@ use crate::{
         talents::routes::activate,
         talents::import::import,
         talents::import::template,
+        pronunciation::list,
+        pronunciation::create,
+        pronunciation::detail,
+        pronunciation::update,
+        pronunciation::remove,
     ),
     components(schemas(
         health::Health,
@@ -60,6 +66,14 @@ use crate::{
         crate::sheet::ImportResult,
         crate::sheet::ImportReport,
         crate::sheet::RowError,
+        materials::Scope,
+        materials::PronunciationKind,
+        materials::Difficulty,
+        materials::TopicLevel,
+        materials::ReorderRequest,
+        pronunciation::PronunciationItem,
+        pronunciation::CreatePronunciationItem,
+        pronunciation::UpdatePronunciationItem,
     )),
     modifiers(&BearerAuth),
     tags(
@@ -67,6 +81,7 @@ use crate::{
         (name = "auth", description = "Login, sesi, dan profil"),
         (name = "organizations", description = "Kelola organisasi (platform admin)"),
         (name = "talents", description = "Kelola talenta (admin organisasi)"),
+        (name = "materials", description = "Kelola materi: pengucapan, ujian, topik, wawancara"),
     )
 )]
 pub struct ApiDoc;

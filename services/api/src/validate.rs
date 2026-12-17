@@ -29,6 +29,25 @@ pub fn name(field: &str, raw: &str) -> Result<String, FieldError> {
     }
 }
 
+/// Required text, trimmed, 1..=`max` characters.
+pub fn text(field: &str, raw: &str, max: usize) -> Result<String, FieldError> {
+    let value = raw.trim();
+    match value.chars().count() {
+        0 => Err(FieldError::new(field, "Wajib diisi")),
+        n if n > max => Err(FieldError::new(field, format!("Maksimal {max} karakter"))),
+        _ => Ok(value.to_owned()),
+    }
+}
+
+/// Optional text, trimmed; empty becomes `None`.
+pub fn optional_text(field: &str, raw: Option<&str>, max: usize) -> Result<Option<String>, FieldError> {
+    match raw.map(str::trim).filter(|v| !v.is_empty()) {
+        None => Ok(None),
+        Some(v) if v.chars().count() > max => Err(FieldError::new(field, format!("Maksimal {max} karakter"))),
+        Some(v) => Ok(Some(v.to_owned())),
+    }
+}
+
 pub fn password(field: &str, raw: &str) -> Result<(), FieldError> {
     password::validate(field, raw)
 }
@@ -70,6 +89,19 @@ mod tests {
         ] {
             assert!(email("email", bad).is_err(), "{bad}");
         }
+    }
+
+    #[test]
+    fn text_helpers_trim_and_bound() {
+        assert_eq!(text("ipa", "  kæt ", 5).unwrap(), "kæt");
+        assert_eq!(text("ipa", " ", 5).unwrap_err().message, "Wajib diisi");
+        assert_eq!(
+            text("ipa", "ææææææ", 5).unwrap_err().message,
+            "Maksimal 5 karakter"
+        );
+        assert_eq!(optional_text("m", Some("  "), 5).unwrap(), None);
+        assert_eq!(optional_text("m", Some(" a "), 5).unwrap(), Some("a".into()));
+        assert!(optional_text("m", Some("abcdef"), 5).is_err());
     }
 
     #[test]

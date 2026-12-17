@@ -262,6 +262,43 @@ impl TestCtx {
     }
 }
 
+pub const PW: &str = "rahasia-123";
+
+impl TestCtx {
+    /// Creates an organization with an org admin; returns (org id, bearer header).
+    pub async fn org_admin(&self, org_name: &str) -> (Uuid, String) {
+        let org = self.create_org(org_name).await;
+        let email = format!("admin@{}.test", org_name.to_lowercase().replace(' ', "-"));
+        self.create_user(&email, PW, Some((org, "org_admin")), false)
+            .await;
+        (org, bearer(&self.token(&email, PW).await))
+    }
+
+    /// Creates a talent in `org`; returns the bearer header.
+    pub async fn talent(&self, org: Uuid, email: &str) -> String {
+        self.create_user(email, PW, Some((org, "talent")), false).await;
+        bearer(&self.token(email, PW).await)
+    }
+
+    /// Creates a platform admin; returns (user id, bearer header).
+    pub async fn platform_admin(&self) -> (Uuid, String) {
+        let id = self.create_user("root@platform.test", PW, None, true).await;
+        (id, bearer(&self.token("root@platform.test", PW).await))
+    }
+
+    /// Authenticated JSON request; returns status and body.
+    pub async fn call(
+        &self,
+        method: Method,
+        uri: &str,
+        auth: &str,
+        body: Option<Value>,
+    ) -> (StatusCode, Value) {
+        let (status, _, json) = self.request(method, uri, body, &[("authorization", auth)]).await;
+        (status, json)
+    }
+}
+
 pub fn bearer(token: &str) -> String {
     format!("Bearer {token}")
 }
