@@ -90,7 +90,7 @@ describe('TalentsPage', () => {
       title: 'Validation Failed',
       status: 422,
       errors: [
-        { row: 4, field: 'email', message: 'Email sudah terdaftar' },
+        { row: 4, field: 'email', message: 'Email sudah terdaftar di organisasi ini' },
         { row: 5, field: 'password', message: 'Minimal 8 karakter' },
       ],
     }
@@ -107,11 +107,29 @@ describe('TalentsPage', () => {
     const rows = within(errors).getAllByRole('row')
     expect(rows).toHaveLength(3)
     expect(within(rows[1]).getByText('4')).toBeInTheDocument()
-    expect(within(rows[1]).getByText('Email sudah terdaftar')).toBeInTheDocument()
+    expect(within(rows[1]).getByText('Email sudah terdaftar di organisasi ini')).toBeInTheDocument()
     expect(within(rows[2]).getByText('Kata sandi')).toBeInTheDocument()
     const [path, init] = post.mock.calls[0] as unknown as [string, { body: FormData }]
     expect(path).toBe('/v1/talents/import')
     expect((init.body.get('file') as File).name).toBe('talenta.csv')
+    post.mockRestore()
+  })
+
+  it('import shows the generic conflict without row details', async () => {
+    mockApi({ ...base, 'GET /v1/talents': () => json({ items: [], next_cursor: null }) })
+    const detail = 'Sebagian email tidak dapat dipakai. Periksa kembali alamat email di berkas lalu unggah ulang.'
+    const post = vi.spyOn(api, 'POST').mockResolvedValue({
+      error: { title: 'Conflict', status: 409, detail },
+      response: new Response(null, { status: 409 }),
+    } as never)
+    renderApp('/talents')
+    await userEvent.click(await screen.findByRole('button', { name: 'Impor' }))
+    const dialog = await screen.findByRole('dialog')
+    const file = new File(['name,email,password\n'], 'talenta.csv', { type: 'text/csv' })
+    await userEvent.upload(within(dialog).getByLabelText('Berkas impor'), file)
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Impor' }))
+    expect(await within(dialog).findByText(detail)).toBeInTheDocument()
+    expect(within(dialog).queryByRole('table', { name: 'Kesalahan impor' })).not.toBeInTheDocument()
     post.mockRestore()
   })
 })

@@ -13,7 +13,7 @@ use serde_json::json;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use super::import;
+use super::{email_conflict, import};
 use crate::{
     auth::{extract::AuthUser, password, refresh},
     db::{self, AuditEntry, Tx},
@@ -151,6 +151,7 @@ pub async fn list(
         (status = 201, body = TalentDetail),
         (status = 409, body = crate::error::Problem),
         (status = 422, body = crate::error::Problem),
+        (status = 429, body = crate::error::Problem),
     )
 )]
 pub async fn create(
@@ -165,10 +166,17 @@ pub async fn create(
     errors.check(validate::password("password", &req.password));
     errors.finish()?;
     let (name, email) = (name.unwrap_or_default(), email.unwrap_or_default());
+    email_conflict::check(&state, &auth).await?;
     let hash = password::hash(req.password).await?;
 
     let mut tx = db::scoped(&state.db, &auth).await?;
-    let id = users::create_member(
+    if !email_conflict::own_org_emails(&mut tx, org, std::slice::from_ref(&email), None)
+        .await?
+        .is_empty()
+    {
+        return Err(ApiError::Conflict(email_conflict::OWN_ORG.into()));
+    }
+    let id = match users::create_member(
         &mut tx,
         NewMember {
             organization_id: org,
@@ -178,7 +186,13 @@ pub async fn create(
             password_hash: &hash,
         },
     )
-    .await?;
+    .await
+    {
+        Err(ApiError::Conflict(_)) => {
+            return Err(email_conflict::unusable(&state, &auth, email_conflict::UNUSABLE).await);
+        }
+        other => other?,
+    };
     audit(
         &mut tx,
         &auth,
@@ -222,6 +236,7 @@ pub async fn detail(
         (status = 200, body = TalentDetail),
         (status = 404, body = crate::error::Problem),
         (status = 409, body = crate::error::Problem),
+        (status = 429, body = crate::error::Problem),
     )
 )]
 pub async fn update(
@@ -243,6 +258,15 @@ pub async fn update(
     errors.finish()?;
 
     let mut tx = db::scoped(&state.db, &auth).await?;
+    if let Some(email) = &email {
+        email_conflict::check(&state, &auth).await?;
+        if !email_conflict::own_org_emails(&mut tx, org, std::slice::from_ref(email), Some(id))
+            .await?
+            .is_empty()
+        {
+            return Err(ApiError::Conflict(email_conflict::OWN_ORG.into()));
+        }
+    }
     let updated = sqlx::query(
         "UPDATE users u SET name = coalesce($3, u.name), email = coalesce($4, u.email), updated_at = now()
          WHERE u.id = $2 AND EXISTS (
@@ -254,14 +278,13 @@ pub async fn update(
     .bind(&name)
     .bind(&email)
     .execute(&mut *tx)
-    .await
-    .map_err(|e| {
-        if is_unique_violation(&e) {
-            ApiError::Conflict("Email sudah terdaftar".into())
-        } else {
-            e.into()
+    .await;
+    let updated = match updated {
+        Err(e) if is_unique_violation(&e) => {
+            return Err(email_conflict::unusable(&state, &auth, email_conflict::UNUSABLE).await);
         }
-    })?;
+        other => other?,
+    };
     if updated.rows_affected() == 0 {
         return Err(ApiError::NotFound);
     }

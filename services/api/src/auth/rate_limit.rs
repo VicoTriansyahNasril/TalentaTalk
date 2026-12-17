@@ -87,3 +87,43 @@ pub async fn hit(
         }
     }
 }
+
+/// Counter-style limiter, split in two so only *outcomes* count (e.g. conflicts):
+/// `blocked` refuses once `subject` recorded `max` events in the window, `record` adds one.
+/// Fails open when Redis is unreachable.
+pub async fn blocked(state: &AppState, bucket: &str, subject: &str, max: u64) -> Result<(), ApiError> {
+    let key = format!("{}:rl:{bucket}:{subject}", state.config.redis_namespace);
+    let result: redis::RedisResult<(Option<u64>, i64)> = async {
+        let mut conn = state.redis.get_multiplexed_async_connection().await?;
+        let count: Option<u64> = conn.get(&key).await?;
+        let ttl: i64 = conn.ttl(&key).await?;
+        Ok((count, ttl))
+    }
+    .await;
+    match result {
+        Ok((Some(count), ttl)) if count >= max => Err(ApiError::TooManyRequests {
+            retry_after: u64::try_from(ttl).unwrap_or(1).max(1),
+        }),
+        Ok(_) => Ok(()),
+        Err(err) => {
+            tracing::warn!(error = %err, bucket, "rate limiter unavailable; allowing request");
+            Ok(())
+        }
+    }
+}
+
+pub async fn record(state: &AppState, bucket: &str, subject: &str, window_secs: u64) {
+    let key = format!("{}:rl:{bucket}:{subject}", state.config.redis_namespace);
+    let result: redis::RedisResult<()> = async {
+        let mut conn = state.redis.get_multiplexed_async_connection().await?;
+        let count: u64 = conn.incr(&key, 1).await?;
+        if count == 1 {
+            let _: () = conn.expire(&key, window_secs as i64).await?;
+        }
+        Ok(())
+    }
+    .await;
+    if let Err(err) = result {
+        tracing::warn!(error = %err, bucket, "failed to record rate-limit event");
+    }
+}

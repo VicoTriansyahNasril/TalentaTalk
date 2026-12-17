@@ -234,3 +234,58 @@ async fn duplicate_email_is_409_and_invalid_input_is_422() {
     assert_eq!(fields, ["name", "email"]);
     ctx.cleanup().await;
 }
+
+#[tokio::test]
+async fn other_org_email_is_generic_and_conflicts_are_rate_limited() {
+    let Some(ctx) = common::setup().await else { return };
+    let (_, auth) = org_admin(&ctx, "Acme").await;
+    let other = ctx.create_org("Other").await;
+    ctx.create_user("taken@other.test", PW, Some((other, "talent")), false)
+        .await;
+
+    let (status, body) = create_talent(&ctx, &auth, "Budi", "budi@acme.test").await;
+    assert_eq!(status, StatusCode::CREATED);
+    let id = body["id"].as_str().unwrap().to_owned();
+    // Own organization: the admin may know, the message says so.
+    let (status, body) = create_talent(&ctx, &auth, "Budi 2", "budi@acme.test").await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert_eq!(body["detail"], "Email sudah terdaftar di organisasi ini");
+    // Keeping the own address is not a conflict.
+    let patch = |email: &'static str| {
+        let (ctx, auth, id) = (&ctx, auth.clone(), id.clone());
+        async move {
+            ctx.request(
+                Method::PATCH,
+                &format!("/v1/talents/{id}"),
+                Some(json!({ "email": email })),
+                &[("authorization", &auth)],
+            )
+            .await
+        }
+    };
+    assert_eq!(patch("BUDI@acme.test").await.0, StatusCode::OK);
+
+    // Another organization: generic, never names the organization.
+    let (status, body) = create_talent(&ctx, &auth, "Taken", "taken@other.test").await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert_eq!(body["detail"], "Email tidak dapat dipakai");
+    for _ in 1..10 {
+        let (status, _, body) = patch("taken@other.test").await;
+        assert_eq!(status, StatusCode::CONFLICT);
+        assert_eq!(body["detail"], "Email tidak dapat dipakai");
+    }
+    let (status, headers, _) = patch("taken@other.test").await;
+    assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
+    assert!(headers.contains_key("retry-after"));
+    // Other edits without an email are not blocked.
+    let (status, _, _) = ctx
+        .request(
+            Method::PATCH,
+            &format!("/v1/talents/{id}"),
+            Some(json!({ "name": "Budi B." })),
+            &[("authorization", &auth)],
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    ctx.cleanup().await;
+}

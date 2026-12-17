@@ -15,6 +15,7 @@ use futures::{StreamExt, stream};
 use rust_xlsxwriter::{Format, Workbook};
 use serde_json::json;
 
+use super::email_conflict;
 pub use crate::sheet::{ImportReport, ImportResult, MAX_FILE_BYTES, RowError};
 use crate::{
     auth::{extract::AuthUser, password},
@@ -103,7 +104,9 @@ pub fn parse(bytes: &[u8], filename: &str) -> Result<Parsed, Vec<RowError>> {
     request_body(content_type = "multipart/form-data", description = "Field `file`: .xlsx atau .csv"),
     responses(
         (status = 200, body = ImportResult),
+        (status = 409, body = crate::error::Problem),
         (status = 413, body = crate::error::Problem),
+        (status = 429, body = crate::error::Problem),
         (status = 422, body = ImportReport),
     )
 )]
@@ -123,16 +126,21 @@ pub async fn import(
         Err(errors) => return Ok(report(errors)),
     };
 
-    // Report everything in one pass: format errors and emails that already exist.
+    // Report everything in one pass: format errors and addresses already in this organization.
+    // Addresses of other organizations are only found by the insert below (no lookup across
+    // organizations, so the report cannot be used to probe them).
+    email_conflict::check(&state, &auth).await?;
     let emails: Vec<String> = rows.iter().map(|r| r.email.clone()).collect();
-    let existing: Vec<String> = sqlx::query_scalar("SELECT email FROM existing_emails($1)")
-        .bind(&emails)
-        .fetch_all(&state.db)
-        .await?;
+    let existing = {
+        let mut tx = db::scoped(&state.db, &auth).await?;
+        let found = email_conflict::own_org_emails(&mut tx, org, &emails, None).await?;
+        tx.commit().await?;
+        found
+    };
     errors.extend(
         rows.iter()
             .filter(|r| existing.contains(&r.email))
-            .map(|r| RowError::new(r.row, "email", "Email sudah terdaftar")),
+            .map(|r| RowError::new(r.row, "email", email_conflict::OWN_ORG)),
     );
     if !errors.is_empty() {
         return Ok(report(errors));
@@ -150,7 +158,7 @@ pub async fn import(
 
     let mut tx = db::scoped(&state.db, &auth).await?;
     for (row, hash) in rows.iter().zip(&hashes) {
-        users::create_member(
+        let created = users::create_member(
             &mut tx,
             NewMember {
                 organization_id: org,
@@ -160,7 +168,11 @@ pub async fn import(
                 password_hash: hash,
             },
         )
-        .await?;
+        .await;
+        if let Err(ApiError::Conflict(_)) = created {
+            return Err(email_conflict::unusable(&state, &auth, email_conflict::IMPORT_UNUSABLE).await);
+        }
+        created?;
     }
     db::audit(
         &mut tx,

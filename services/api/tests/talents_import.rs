@@ -80,10 +80,9 @@ async fn import_xlsx_creates_talents() {
 async fn import_with_existing_email_reports_row_and_inserts_nothing() {
     let Some(ctx) = common::setup().await else { return };
     let (org, auth) = org_admin(&ctx).await;
-    let other = ctx.create_org("Other").await;
-    ctx.create_user("taken@other.test", PW, Some((other, "talent")), false)
+    ctx.create_user("taken@acme.test", PW, Some((org, "talent")), false)
         .await;
-    let csv = "\u{feff}name,email,password\nBudi,budi@acme.test,rahasia-satu\n,,\nTaken,TAKEN@other.test,rahasia-dua\nPendek,pendek@acme.test,123\n";
+    let csv = "\u{feff}name,email,password\nBudi,budi@acme.test,rahasia-satu\n,,\nTaken,TAKEN@acme.test,rahasia-dua\nPendek,pendek@acme.test,123\n";
     let (status, body) = upload(&ctx, &auth, "talenta.CSV", csv.as_bytes()).await;
     assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{body}");
     let errors = body["errors"].as_array().unwrap();
@@ -92,6 +91,27 @@ async fn import_with_existing_email_reports_row_and_inserts_nothing() {
         .map(|e| (e["row"].as_u64().unwrap(), e["field"].as_str().unwrap()))
         .collect();
     assert_eq!(pairs, [(4, "email"), (5, "password")]);
+    assert_eq!(errors[0]["message"], "Email sudah terdaftar di organisasi ini");
+    assert_eq!(talent_count(&ctx, org).await, 1);
+    ctx.cleanup().await;
+}
+
+#[tokio::test]
+async fn import_does_not_reveal_other_org_emails() {
+    let Some(ctx) = common::setup().await else { return };
+    let (org, auth) = org_admin(&ctx).await;
+    let other = ctx.create_org("Other").await;
+    ctx.create_user("taken@other.test", PW, Some((other, "talent")), false)
+        .await;
+    let csv = "name,email,password\nBudi,budi@acme.test,rahasia-satu\nTaken,TAKEN@other.test,rahasia-dua\n";
+    let (status, body) = upload(&ctx, &auth, "talenta.csv", csv.as_bytes()).await;
+    assert_eq!(status, StatusCode::CONFLICT, "{body}");
+    assert!(body.get("errors").is_none(), "no row-level detail: {body}");
+    let text = body.to_string();
+    assert!(
+        !text.contains("taken@other.test") && !text.contains("\"row\""),
+        "{text}"
+    );
     assert_eq!(talent_count(&ctx, org).await, 0);
     ctx.cleanup().await;
 }
