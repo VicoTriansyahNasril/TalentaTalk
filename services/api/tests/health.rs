@@ -11,6 +11,12 @@ fn test_config() -> Config {
         ai_grpc_url: "http://127.0.0.1:1".into(),
         cors_origins: vec!["http://localhost:5174".into()],
         migrate_on_start: false,
+        migration_database_url: None,
+        jwt_private_key_pem: include_str!("fixtures/jwt-test-key.pem").into(),
+        jwt_public_key_pem: include_str!("fixtures/jwt-test-pub.pem").into(),
+        cookie_secure: true,
+        trust_proxy: false,
+        redis_namespace: "tt".into(),
     }
 }
 

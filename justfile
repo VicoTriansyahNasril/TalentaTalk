@@ -20,6 +20,23 @@ down:
 logs *args:
     {{compose}} logs -f {{args}}
 
+# (Re)create the API runtime role on an existing database volume (idempotent).
+db-roles:
+    {{compose}} exec -T postgres sh -c 'psql -v ON_ERROR_STOP=1 -v app_password="$APP_DB_PASSWORD" -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f /docker-entrypoint-roles.sql'
+
+# Generate an ES256 key pair for access tokens; paste the output into .env.
+gen-jwt-key:
+    #!/usr/bin/env sh
+    set -eu
+    key=$(openssl ecparam -name prime256v1 -genkey -noout | openssl pkcs8 -topk8 -nocrypt)
+    pub=$(printf '%s\n' "$key" | openssl ec -pubout 2>/dev/null)
+    printf 'JWT_PRIVATE_KEY="%s"\n' "$(printf '%s' "$key" | awk 'BEGIN{ORS="\\n"}1')"
+    printf 'JWT_PUBLIC_KEY="%s"\n' "$(printf '%s' "$pub" | awk 'BEGIN{ORS="\\n"}1')"
+
+# Create the first platform admin from PLATFORM_ADMIN_EMAIL / _NAME / _PASSWORD.
+seed-admin:
+    cd services/api && cargo run -q -- create-platform-admin
+
 dev-api:
     cd services/api && cargo run
 
@@ -32,8 +49,9 @@ dev-admin:
 dev-mobile *args:
     cd apps/mobile && flutter run {{args}}
 
+# Run all tests (API integration tests use the compose Postgres/Redis from `just up`).
 test:
-    cd services/api && cargo test
+    cd services/api && TEST_DATABASE_URL="${TEST_DATABASE_URL:-postgres://${POSTGRES_USER:-talentatalk}:${POSTGRES_PASSWORD}@localhost:55433/postgres}" TEST_REDIS_URL="${TEST_REDIS_URL:-redis://localhost:56380}" cargo test
     cd services/ai && uv run pytest -q
     cd apps/admin && npm test
     cd apps/mobile && flutter test

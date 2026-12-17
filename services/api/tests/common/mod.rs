@@ -1,0 +1,266 @@
+//! Integration-test harness: one fresh database per test, migrated as the owner, with the
+//! API connected as the restricted runtime role (exactly like production).
+//!
+//! Requires `TEST_DATABASE_URL` (a superuser connection, e.g. to the `postgres` database)
+//! and `TEST_REDIS_URL`. When `TEST_DATABASE_URL` is unset the tests print "skipped" and pass.
+#![allow(dead_code)]
+
+use std::sync::OnceLock;
+
+use axum::{
+    Router,
+    body::Body,
+    extract::connect_info::MockConnectInfo,
+    http::{HeaderMap, Method, Request, StatusCode},
+};
+use http_body_util::BodyExt;
+use serde_json::Value;
+use sqlx::{
+    AssertSqlSafe, Connection, Executor, PgConnection, PgPool,
+    postgres::{PgConnectOptions, PgPoolOptions},
+};
+use talentatalk_api::{auth::password, config::Config, router, state::AppState};
+use tokio::sync::Mutex;
+use tower::ServiceExt;
+use uuid::Uuid;
+
+/// Dedicated login role for tests, so running tests never touches the dev runtime role.
+pub const APP_ROLE: &str = "tt_test_app";
+pub const APP_PASSWORD: &str = "test-app-password";
+
+/// Serializes CREATE DATABASE / CREATE ROLE across tests in this binary
+/// (both are cluster-wide and race when run concurrently).
+fn setup_lock() -> &'static Mutex<()> {
+    static LOCK: OnceLock<Mutex<()>> = OnceLock::new();
+    LOCK.get_or_init(|| Mutex::new(()))
+}
+
+pub struct TestCtx {
+    pub owner: PgPool,
+    pub app: PgPool,
+    pub state: AppState,
+    pub router: Router,
+    pub db_name: String,
+    admin_url: String,
+}
+
+pub async fn setup() -> Option<TestCtx> {
+    let Ok(admin_url) = std::env::var("TEST_DATABASE_URL") else {
+        eprintln!("skipped: TEST_DATABASE_URL unset");
+        return None;
+    };
+    let redis_url = std::env::var("TEST_REDIS_URL").unwrap_or_else(|_| "redis://localhost:56380".into());
+    let db_name = format!("tt_test_{}", Uuid::now_v7().simple());
+
+    {
+        let _guard = setup_lock().lock().await;
+        let mut admin = PgConnection::connect(&admin_url)
+            .await
+            .expect("connect TEST_DATABASE_URL");
+        // Cross-process safety too (several test binaries run in parallel under `cargo test`).
+        admin.execute("SELECT pg_advisory_lock(7012026)").await.unwrap();
+        admin
+            .execute(AssertSqlSafe(format!("CREATE DATABASE {db_name}")))
+            .await
+            .unwrap();
+        admin
+            .execute(AssertSqlSafe(
+                format!(
+                    "DO $$ BEGIN
+                       IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='app_runtime') THEN CREATE ROLE app_runtime NOLOGIN; END IF;
+                       IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='app_platform') THEN CREATE ROLE app_platform NOLOGIN; END IF;
+                       IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='{APP_ROLE}') THEN
+                         CREATE ROLE {APP_ROLE} LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD '{APP_PASSWORD}';
+                       END IF;
+                     END $$;"
+                ),
+            ))
+            .await
+            .unwrap();
+        admin
+            .execute(AssertSqlSafe(format!(
+                "GRANT app_runtime TO {APP_ROLE} WITH INHERIT TRUE"
+            )))
+            .await
+            .unwrap();
+        admin
+            .execute(AssertSqlSafe(format!(
+                "GRANT app_platform TO {APP_ROLE} WITH INHERIT FALSE, SET TRUE"
+            )))
+            .await
+            .unwrap();
+        admin.execute("SELECT pg_advisory_unlock(7012026)").await.unwrap();
+    }
+
+    let base: PgConnectOptions = admin_url.parse().unwrap();
+    let owner = PgPoolOptions::new()
+        .max_connections(2)
+        .connect_with(base.clone().database(&db_name))
+        .await
+        .unwrap();
+    sqlx::migrate!("./migrations")
+        .run(&owner)
+        .await
+        .expect("migrations");
+    let app = PgPoolOptions::new()
+        .max_connections(4)
+        .connect_with(base.database(&db_name).username(APP_ROLE).password(APP_PASSWORD))
+        .await
+        .unwrap();
+
+    let config = Config {
+        addr: "127.0.0.1:0".parse().unwrap(),
+        database_url: String::new(),
+        migration_database_url: None,
+        redis_url,
+        ai_grpc_url: "http://127.0.0.1:1".into(),
+        cors_origins: vec!["http://localhost:5174".into()],
+        migrate_on_start: false,
+        jwt_private_key_pem: include_str!("../fixtures/jwt-test-key.pem").into(),
+        jwt_public_key_pem: include_str!("../fixtures/jwt-test-pub.pem").into(),
+        cookie_secure: true,
+        trust_proxy: false,
+        redis_namespace: db_name.clone(),
+    };
+    let state = AppState::with_pool(&config, app.clone()).unwrap();
+    let router = router(state.clone(), &config)
+        .layer(MockConnectInfo(std::net::SocketAddr::from(([10, 0, 0, 1], 4000))));
+    Some(TestCtx {
+        owner,
+        app,
+        state,
+        router,
+        db_name,
+        admin_url,
+    })
+}
+
+impl TestCtx {
+    /// Best-effort cleanup; leaked databases only cost disk in throwaway CI containers.
+    pub async fn cleanup(self) {
+        self.owner.close().await;
+        self.app.close().await;
+        if let Ok(mut admin) = PgConnection::connect(&self.admin_url).await {
+            let _ = admin
+                .execute(AssertSqlSafe(format!(
+                    "DROP DATABASE IF EXISTS {} WITH (FORCE)",
+                    self.db_name
+                )))
+                .await;
+        }
+    }
+
+    /// Sends one request through the router; returns status, headers and the JSON body
+    /// (`Value::Null` when the body is empty or not JSON).
+    pub async fn request(
+        &self,
+        method: Method,
+        uri: &str,
+        body: Option<Value>,
+        headers: &[(&str, &str)],
+    ) -> (StatusCode, HeaderMap, Value) {
+        let mut req = Request::builder().method(method).uri(uri);
+        for (k, v) in headers {
+            req = req.header(*k, *v);
+        }
+        let req = match body {
+            Some(json) => req
+                .header("content-type", "application/json")
+                .body(Body::from(json.to_string()))
+                .unwrap(),
+            None => req.body(Body::empty()).unwrap(),
+        };
+        self.send(req).await
+    }
+
+    pub async fn send(&self, req: Request<Body>) -> (StatusCode, HeaderMap, Value) {
+        let res = self.router.clone().oneshot(req).await.unwrap();
+        let status = res.status();
+        let headers = res.headers().clone();
+        let bytes = res.into_body().collect().await.unwrap().to_bytes();
+        let json = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
+        (status, headers, json)
+    }
+
+    pub async fn raw(&self, req: Request<Body>) -> (StatusCode, HeaderMap, Vec<u8>) {
+        let res = self.router.clone().oneshot(req).await.unwrap();
+        let status = res.status();
+        let headers = res.headers().clone();
+        let bytes = res.into_body().collect().await.unwrap().to_bytes();
+        (status, headers, bytes.to_vec())
+    }
+
+    /// Logs in (mobile client) and returns the JSON body.
+    pub async fn login(&self, email: &str, pw: &str) -> Value {
+        let (status, _, body) = self
+            .request(
+                Method::POST,
+                "/v1/auth/login",
+                Some(serde_json::json!({ "email": email, "password": pw })),
+                &[],
+            )
+            .await;
+        assert_eq!(status, StatusCode::OK, "login failed: {body}");
+        body
+    }
+
+    pub async fn token(&self, email: &str, pw: &str) -> String {
+        self.login(email, pw).await["access_token"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    }
+
+    pub async fn create_org(&self, name: &str) -> Uuid {
+        let id = Uuid::now_v7();
+        sqlx::query("INSERT INTO organizations (id, name, slug) VALUES ($1, $2, $3)")
+            .bind(id)
+            .bind(name)
+            .bind(format!(
+                "{}-{}",
+                name.to_lowercase().replace(' ', "-"),
+                &id.simple().to_string()[24..]
+            ))
+            .execute(&self.owner)
+            .await
+            .unwrap();
+        id
+    }
+
+    /// Inserts a user as owner. `membership` = (org, "org_admin" | "talent").
+    pub async fn create_user(
+        &self,
+        email: &str,
+        pw: &str,
+        membership: Option<(Uuid, &str)>,
+        platform_admin: bool,
+    ) -> Uuid {
+        let id = Uuid::now_v7();
+        let hash = password::hash(pw.into()).await.unwrap();
+        sqlx::query("INSERT INTO users (id, email, name, password_hash, is_platform_admin) VALUES ($1, $2, $3, $4, $5)")
+            .bind(id)
+            .bind(email)
+            .bind(email.split('@').next().unwrap())
+            .bind(hash)
+            .bind(platform_admin)
+            .execute(&self.owner)
+            .await
+            .unwrap();
+        if let Some((org, role)) = membership {
+            sqlx::query(
+                "INSERT INTO org_memberships (organization_id, user_id, role) VALUES ($1, $2, $3::org_role)",
+            )
+            .bind(org)
+            .bind(id)
+            .bind(role)
+            .execute(&self.owner)
+            .await
+            .unwrap();
+        }
+        id
+    }
+}
+
+pub fn bearer(token: &str) -> String {
+    format!("Bearer {token}")
+}

@@ -6,11 +6,25 @@ use anyhow::{Context, Result};
 #[derive(Debug, Clone)]
 pub struct Config {
     pub addr: SocketAddr,
+    /// Runtime connection as the restricted role `talentatalk_app` (subject to RLS).
     pub database_url: String,
+    /// Owner connection used only to run migrations. Falls back to `database_url`.
+    pub migration_database_url: Option<String>,
     pub redis_url: String,
     pub ai_grpc_url: String,
     pub cors_origins: Vec<String>,
     pub migrate_on_start: bool,
+    /// ES256 private key (PKCS#8 PEM). Literal `\n` sequences are accepted.
+    pub jwt_private_key_pem: String,
+    /// ES256 public key (SPKI PEM).
+    pub jwt_public_key_pem: String,
+    /// Adds `Secure` to the web refresh cookie. Browsers accept Secure cookies on
+    /// http://localhost, so this stays true in development too.
+    pub cookie_secure: bool,
+    /// Take the client IP from the first `X-Forwarded-For` entry (behind a trusted proxy).
+    pub trust_proxy: bool,
+    /// Prefix for Redis keys (rate limits, caches); lets environments share one Redis.
+    pub redis_namespace: String,
 }
 
 impl Config {
@@ -20,6 +34,7 @@ impl Config {
                 .parse()
                 .context("API_ADDR must be host:port")?,
             database_url: env::var("DATABASE_URL").context("DATABASE_URL is required")?,
+            migration_database_url: env::var("MIGRATION_DATABASE_URL").ok().filter(|s| !s.is_empty()),
             redis_url: var_or("REDIS_URL", "redis://localhost:56380"),
             ai_grpc_url: var_or("AI_GRPC_URL", "http://localhost:50051"),
             cors_origins: var_or("CORS_ORIGINS", "http://localhost:5174")
@@ -28,10 +43,20 @@ impl Config {
                 .filter(|s| !s.is_empty())
                 .collect(),
             migrate_on_start: var_or("MIGRATE_ON_START", "true") == "true",
+            jwt_private_key_pem: pem_var("JWT_PRIVATE_KEY")?,
+            jwt_public_key_pem: pem_var("JWT_PUBLIC_KEY")?,
+            cookie_secure: var_or("COOKIE_SECURE", "true") == "true",
+            trust_proxy: var_or("TRUST_PROXY", "false") == "true",
+            redis_namespace: var_or("REDIS_NAMESPACE", "tt"),
         })
     }
 }
 
 fn var_or(key: &str, default: &str) -> String {
     env::var(key).unwrap_or_else(|_| default.to_owned())
+}
+
+fn pem_var(key: &str) -> Result<String> {
+    let raw = env::var(key).with_context(|| format!("{key} is required (run `just gen-jwt-key`)"))?;
+    Ok(raw.replace("\\n", "\n"))
 }
