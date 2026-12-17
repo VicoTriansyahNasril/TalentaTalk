@@ -637,3 +637,92 @@ async fn conversation_rls_isolation() {
     assert_eq!(n, 0);
     ctx.cleanup().await;
 }
+
+const ADMIN_READ_TABLES: [&str; 6] = [
+    "pronunciation_attempts",
+    "exam_sessions",
+    "exam_answers",
+    "placement_tests",
+    "conversation_sessions",
+    "conversation_turns",
+];
+
+async fn visible(tx: &mut sqlx::Transaction<'static, sqlx::Postgres>, table: &str) -> i64 {
+    sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT count(*) FROM {table}")))
+        .fetch_one(&mut **tx)
+        .await
+        .unwrap()
+}
+
+#[tokio::test]
+async fn org_admin_read_policy() {
+    let Some(ctx) = common::setup().await else { return };
+    let a = ctx.create_org("Org A").await;
+    let b = ctx.create_org("Org B").await;
+    let admin_a = ctx
+        .create_user("admin@a.test", "password-1", Some((a, "org_admin")), false)
+        .await;
+    let admin_b = ctx
+        .create_user("admin@b.test", "password-1", Some((b, "org_admin")), false)
+        .await;
+    let disabled = ctx
+        .create_user("old@a.test", "password-1", Some((a, "org_admin")), false)
+        .await;
+    sqlx::query("UPDATE org_memberships SET disabled_at = now() WHERE user_id = $1")
+        .bind(disabled)
+        .execute(&ctx.owner)
+        .await
+        .unwrap();
+    let t1 = ctx
+        .create_user("t1@a.test", "password-1", Some((a, "talent")), false)
+        .await;
+    let t2 = ctx
+        .create_user("t2@a.test", "password-1", Some((a, "talent")), false)
+        .await;
+    let tb = ctx
+        .create_user("t@b.test", "password-1", Some((b, "talent")), false)
+        .await;
+    for (org, user) in [(a, t1), (a, t2), (b, tb)] {
+        seed_attempt(&ctx, org, user).await;
+        seed_exam(&ctx, org, user).await;
+        seed_conversation(&ctx, org, user).await;
+    }
+
+    // The admin of A reads both talents of A (results only, never audio).
+    let mut tx = as_user(&ctx, a, admin_a).await;
+    for table in ADMIN_READ_TABLES {
+        assert_eq!(visible(&mut tx, table).await, 2, "{table} for admin A");
+    }
+    for table in ["pronunciation_audio", "conversation_audio"] {
+        assert_eq!(visible(&mut tx, table).await, 0, "{table} for admin A");
+    }
+    // Read-only: updates and deletes through the admin context touch nothing.
+    for sql in [
+        "UPDATE pronunciation_attempts SET target_text = 'x'",
+        "UPDATE exam_sessions SET title = 'x'",
+        "UPDATE conversation_sessions SET title = 'x'",
+        "DELETE FROM conversation_turns",
+        "DELETE FROM placement_tests",
+    ] {
+        let n = sqlx::query(sql).execute(&mut *tx).await.unwrap().rows_affected();
+        assert_eq!(n, 0, "{sql}");
+    }
+    tx.rollback().await.unwrap();
+
+    // Admin of A pretending to be in B (no membership there) sees nothing of B.
+    let mut tx = as_user(&ctx, b, admin_a).await;
+    for table in ADMIN_READ_TABLES {
+        assert_eq!(visible(&mut tx, table).await, 0, "{table} for admin A in B");
+    }
+    tx.rollback().await.unwrap();
+
+    // Admin of B sees only B; a disabled admin of A sees nothing; a talent sees only itself.
+    for (org, user, expected) in [(b, admin_b, 1), (a, disabled, 0), (a, t1, 1)] {
+        let mut tx = as_user(&ctx, org, user).await;
+        for table in ADMIN_READ_TABLES {
+            assert_eq!(visible(&mut tx, table).await, expected, "{table} for {user}");
+        }
+        tx.rollback().await.unwrap();
+    }
+    ctx.cleanup().await;
+}
