@@ -1,0 +1,48 @@
+syntax = "proto3";
+
+package ai.v1;
+
+// Scores a spoken utterance against a target phoneme sequence.
+service Pronunciation {
+  rpc Score(ScoreRequest) returns (ScoreResponse);
+}
+
+message Audio {
+  // Raw audio bytes (WAV or Ogg/Opus, mono). Keep clips short (<= ~15 s).
+  bytes data = 1;
+  // MIME type, e.g. "audio/wav", "audio/ogg".
+  string mime_type = 2;
+}
+
+message ScoreRequest {
+  Audio audio = 1;
+  // Reference text (word or sentence).
+  string target_text = 2;
+  // Target IPA phonemes, space separated. If empty, the service derives them from target_text.
+  string target_ipa = 3;
+  // BCP-47 language tag, default "en-US".
+  string language = 4;
+}
+
+enum PhonemeStatus {
+  PHONEME_STATUS_UNSPECIFIED = 0;
+  PHONEME_STATUS_CORRECT = 1;
+  PHONEME_STATUS_SUBSTITUTED = 2;
+  PHONEME_STATUS_MISSING = 3;
+  PHONEME_STATUS_EXTRA = 4;
+}
+
+message PhonemeResult {
+  string expected = 1;
+  string spoken = 2;
+  PhonemeStatus status = 3;
+}
+
+message ScoreResponse {
+  // 0..100
+  float score = 1;
+  string spoken_ipa = 2;
+  string target_ipa = 3;
+  repeated PhonemeResult phonemes = 4;
+  string model_version = 5;
+}

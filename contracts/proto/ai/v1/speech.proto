@@ -1,0 +1,23 @@
+syntax = "proto3";
+
+package ai.v1;
+
+import "ai/v1/pronunciation.proto";
+
+// Speech-to-text.
+service Speech {
+  rpc Transcribe(TranscribeRequest) returns (TranscribeResponse);
+}
+
+message TranscribeRequest {
+  Audio audio = 1;
+  string language = 2;
+}
+
+message TranscribeResponse {
+  string text = 1;
+  // Duration of detected speech in seconds (used for WPM).
+  float speech_seconds = 2;
+  float words_per_minute = 3;
+  string model_version = 4;
+}

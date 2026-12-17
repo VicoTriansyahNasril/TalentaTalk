@@ -1,0 +1,55 @@
+syntax = "proto3";
+
+package ai.v1;
+
+// LLM-driven conversation and interview turns.
+service Conversation {
+  // Streams the assistant reply token by token; the final message carries feedback.
+  rpc Reply(ReplyRequest) returns (stream ReplyChunk);
+}
+
+enum SessionKind {
+  SESSION_KIND_UNSPECIFIED = 0;
+  SESSION_KIND_CONVERSATION = 1;
+  SESSION_KIND_INTERVIEW = 2;
+}
+
+enum Role {
+  ROLE_UNSPECIFIED = 0;
+  ROLE_USER = 1;
+  ROLE_ASSISTANT = 2;
+}
+
+message Turn {
+  Role role = 1;
+  string text = 2;
+}
+
+message ReplyRequest {
+  SessionKind kind = 1;
+  // Topic (conversation) or position/question context (interview).
+  string context = 2;
+  // Full history; the service is stateless.
+  repeated Turn history = 3;
+  // Latest user utterance (already transcribed).
+  string user_text = 4;
+}
+
+message GrammarIssue {
+  string excerpt = 1;
+  string message = 2;
+  string suggestion = 3;
+}
+
+message ReplyChunk {
+  oneof payload {
+    string delta = 1;
+    Feedback feedback = 2;
+  }
+}
+
+message Feedback {
+  repeated GrammarIssue grammar_issues = 1;
+  string comment = 2;
+  string model_version = 3;
+}
