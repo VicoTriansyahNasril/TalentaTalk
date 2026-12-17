@@ -1,4 +1,4 @@
-"""M0 placeholders. Each RPC answers UNIMPLEMENTED with the milestone that delivers it."""
+"""Placeholders for RPCs of later milestones (UNIMPLEMENTED with the delivering milestone)."""
 
 from collections.abc import AsyncIterator
 
@@ -7,18 +7,9 @@ import grpc
 from talentatalk_ai.proto.ai.v1 import (
     conversation_pb2,
     conversation_pb2_grpc,
-    pronunciation_pb2,
-    pronunciation_pb2_grpc,
     speech_pb2,
     speech_pb2_grpc,
 )
-
-
-class PronunciationService(pronunciation_pb2_grpc.PronunciationServicer):
-    async def Score(  # noqa: N802 - gRPC method name
-        self, request: pronunciation_pb2.ScoreRequest, context: grpc.aio.ServicerContext
-    ) -> pronunciation_pb2.ScoreResponse:
-        await context.abort(grpc.StatusCode.UNIMPLEMENTED, "Pronunciation.Score arrives in M3")
 
 
 class SpeechService(speech_pb2_grpc.SpeechServicer):

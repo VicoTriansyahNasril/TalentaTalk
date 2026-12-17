@@ -13,6 +13,14 @@ dependencies = [
     "pydantic-settings>=2.16.4",
 ]
 
+[project.optional-dependencies]
+# Real pronunciation scoring (SCORER_PROVIDER=wav2vec2). Large (torch); not installed by default.
+wav2vec2 = [
+    "numpy>=2.0",
+    "torch>=2.5",
+    "transformers>=4.46",
+]
+
 [project.scripts]
 talentatalk-ai = "talentatalk_ai:main"
 

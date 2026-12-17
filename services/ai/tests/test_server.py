@@ -24,8 +24,8 @@ async def test_health_reports_serving(channel):
     assert resp.status == health_pb2.HealthCheckResponse.SERVING
 
 
-async def test_score_is_unimplemented_in_m0(channel):
+async def test_score_without_target_is_invalid_argument(channel):
     stub = pronunciation_pb2_grpc.PronunciationStub(channel)
     with pytest.raises(grpc.aio.AioRpcError) as err:
         await stub.Score(pronunciation_pb2.ScoreRequest(target_text="think"))
-    assert err.value.code() == grpc.StatusCode.UNIMPLEMENTED
+    assert err.value.code() == grpc.StatusCode.INVALID_ARGUMENT
