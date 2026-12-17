@@ -5,6 +5,9 @@ import 'package:go_router/go_router.dart';
 
 import '../features/auth/presentation/auth_bloc.dart';
 import '../features/auth/presentation/login_page.dart';
+import '../features/conversation/presentation/conversation_home_page.dart';
+import '../features/conversation/presentation/conversation_page.dart';
+import '../features/conversation/presentation/conversation_summary_page.dart';
 import '../features/exams/presentation/exam_history_page.dart';
 import '../features/exams/presentation/exam_list_page.dart';
 import '../features/exams/presentation/exam_result_page.dart';
@@ -42,6 +45,15 @@ GoRouter createRouter(AuthBloc auth) => GoRouter(
     GoRoute(
       path: '/exams/result/:id',
       builder: (context, state) => ExamResultPage(sessionId: state.pathParameters['id']!),
+    ),
+    GoRoute(path: '/conversation', builder: (context, state) => const ConversationHomePage()),
+    GoRoute(
+      path: '/conversation/:id',
+      builder: (context, state) => ConversationPage(sessionId: state.pathParameters['id']!),
+    ),
+    GoRoute(
+      path: '/conversation/:id/summary',
+      builder: (context, state) => ConversationSummaryPage(sessionId: state.pathParameters['id']!),
     ),
     // The item travels as `extra`; without it (e.g. restored deep link) go back to the list.
     GoRoute(

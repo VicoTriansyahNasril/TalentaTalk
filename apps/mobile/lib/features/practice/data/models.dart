@@ -175,3 +175,8 @@ final class SessionClosed extends PracticeFailure {
 final class NotAvailable extends PracticeFailure {
   const NotAvailable([super.message = 'Data tidak ditemukan.']);
 }
+
+/// 409 with the server's explanation (e.g. "Tunggu balasan sebelumnya").
+final class ConflictFailure extends PracticeFailure {
+  const ConflictFailure(super.message);
+}

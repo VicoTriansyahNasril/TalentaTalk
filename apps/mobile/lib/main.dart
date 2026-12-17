@@ -6,6 +6,7 @@ import 'core/network/api_client.dart';
 import 'core/realtime/realtime_client.dart';
 import 'core/storage/token_storage.dart';
 import 'features/auth/data/auth_repository.dart';
+import 'features/conversation/data/conversation_repository.dart';
 import 'features/exams/data/exam_repository.dart';
 import 'features/practice/data/practice_repository.dart';
 import 'features/system/data/health_repository.dart';
@@ -20,6 +21,7 @@ void main() {
       authRepository: AuthRepository(authDio: plain, session: session),
       practiceRepository: PracticeRepository(authed),
       examRepository: ExamRepository(authed),
+      conversationRepository: ConversationRepository(authed),
       realtimeClient: SocketRealtimeClient(session: session),
     ),
   );

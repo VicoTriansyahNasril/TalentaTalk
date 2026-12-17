@@ -96,10 +96,11 @@ class HomeView extends StatelessWidget {
                         onTap: () => open(context, '/exams/history'),
                       ),
                       _ActionCard(
+                        key: const Key('home-conversation'),
                         icon: Icons.forum,
                         title: 'Percakapan & wawancara',
-                        subtitle: 'Segera hadir.',
-                        onTap: null,
+                        subtitle: 'Ngobrol tentang topik profesional atau simulasi wawancara kerja.',
+                        onTap: () => open(context, '/conversation'),
                       ),
                     ],
                   ),

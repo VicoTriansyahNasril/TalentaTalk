@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../core/realtime/realtime_client.dart';
 import '../features/auth/data/auth_repository.dart';
 import '../features/auth/presentation/auth_bloc.dart';
+import '../features/conversation/data/conversation_repository.dart';
 import '../features/exams/data/exam_repository.dart';
 import '../features/practice/data/audio_recorder.dart';
 import '../features/practice/data/practice_repository.dart';
@@ -22,6 +23,7 @@ class TalentaTalkApp extends StatefulWidget {
     required this.authRepository,
     required this.practiceRepository,
     required this.examRepository,
+    required this.conversationRepository,
     this.recorderFactory = RecordAudioRecorder.new,
     this.realtimeClient,
   });
@@ -30,6 +32,7 @@ class TalentaTalkApp extends StatefulWidget {
   final AuthRepository authRepository;
   final PracticeRepository practiceRepository;
   final ExamRepository examRepository;
+  final ConversationRepository conversationRepository;
   final RecorderFactory recorderFactory;
 
   /// Live events while signed in (scoring results, conversation replies); optional in tests.
@@ -75,6 +78,7 @@ class _TalentaTalkAppState extends State<TalentaTalkApp> {
       providers: [
         RepositoryProvider.value(value: widget.practiceRepository),
         RepositoryProvider.value(value: widget.examRepository),
+        RepositoryProvider.value(value: widget.conversationRepository),
         RepositoryProvider<RecorderFactory>.value(value: widget.recorderFactory),
         if (widget.realtimeClient != null) RepositoryProvider<RealtimeClient>.value(value: widget.realtimeClient!),
       ],
