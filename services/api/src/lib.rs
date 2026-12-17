@@ -1,4 +1,5 @@
 pub mod ai;
+pub mod audio;
 pub mod auth;
 pub mod catalog;
 pub mod config;
