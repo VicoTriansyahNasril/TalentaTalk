@@ -39,6 +39,11 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: services/api
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit
+      - name: Dependency audit (RustSec)
+        run: cargo audit
       - run: cargo fmt --check
       - run: cargo clippy --all-targets --locked -- -D warnings
       - run: cargo test --locked
