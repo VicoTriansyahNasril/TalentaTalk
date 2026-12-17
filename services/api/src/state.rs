@@ -2,9 +2,14 @@ use std::{sync::Arc, time::Duration};
 
 use anyhow::{Context, Result};
 use sqlx::{PgPool, postgres::PgPoolOptions};
+use tokio::sync::Notify;
 use tonic::transport::{Channel, Endpoint};
 
-use crate::{auth::jwt::JwtKeys, config::Config};
+use crate::{
+    auth::jwt::JwtKeys,
+    config::Config,
+    scoring::{GrpcScorer, Scorer},
+};
 
 /// Shared, cheaply clonable application state.
 #[derive(Clone)]
@@ -13,6 +18,10 @@ pub struct AppState {
     pub db: PgPool,
     pub redis: redis::Client,
     pub ai: Channel,
+    /// Pronunciation scoring (gRPC to the AI service; replaced by fakes in tests).
+    pub scorer: Arc<dyn Scorer>,
+    /// Wakes the job runner when a job is queued (it also polls every second).
+    pub jobs_wake: Arc<Notify>,
     pub jwt: Arc<JwtKeys>,
     pub config: Arc<Config>,
 }
@@ -38,12 +47,21 @@ impl AppState {
             .timeout(Duration::from_secs(30))
             .connect_lazy();
         let jwt = JwtKeys::from_pem(&config.jwt_private_key_pem, &config.jwt_public_key_pem)?;
+        let scorer = Arc::new(GrpcScorer::new(ai.clone(), GrpcScorer::DEFAULT_TIMEOUT));
         Ok(Self {
             db,
             redis,
             ai,
+            scorer,
+            jobs_wake: Arc::new(Notify::new()),
             jwt: Arc::new(jwt),
             config: Arc::new(config.clone()),
         })
+    }
+
+    /// Same state with another scorer (tests).
+    pub fn with_scorer(mut self, scorer: Arc<dyn Scorer>) -> Self {
+        self.scorer = scorer;
+        self
     }
 }

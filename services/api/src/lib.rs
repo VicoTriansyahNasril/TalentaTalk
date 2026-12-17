@@ -10,6 +10,7 @@ pub mod openapi;
 pub mod orgs;
 pub mod pagination;
 pub mod routes;
+pub mod scoring;
 pub mod sheet;
 pub mod state;
 pub mod talents;

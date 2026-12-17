@@ -8,7 +8,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     .map(|p| format!("{proto_root}/{p}"));
 
     tonic_prost_build::configure()
-        .build_server(false)
+        // Server stubs are only used by tests (in-process fake AI service).
+        .build_server(true)
         .compile_protos(&protos, &[proto_root.to_string()])?;
 
     println!("cargo:rerun-if-changed={proto_root}");
