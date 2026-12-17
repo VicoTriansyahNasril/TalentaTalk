@@ -584,6 +584,58 @@ export interface paths {
         patch: operations["update_pronunciation_item"];
         trace?: never;
     };
+    "/v1/pronunciation/attempts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The caller's own attempts, newest first. */
+        get: operations["list_pronunciation_attempts"];
+        put?: never;
+        /** Upload a recording for a catalog item; scoring runs in the background (poll the attempt). */
+        post: operations["submit_pronunciation_attempt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/pronunciation/attempts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One own attempt (poll until `status` is `done` or `failed`). */
+        get: operations["get_pronunciation_attempt"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/pronunciation/attempts/{id}/audio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The original recording of one own attempt. */
+        get: operations["get_pronunciation_attempt_audio"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/talents": {
         parameters: {
             query?: never;
@@ -692,6 +744,42 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description One practice attempt. Score fields are set once `status` is `done`. */
+        Attempt: {
+            /** Format: date-time */
+            created_at: string;
+            /** Format: int32 */
+            duration_ms: number;
+            error_code?: components["schemas"]["AttemptError"] | null;
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: uuid
+             * @description `null` when the item was deleted later (the target snapshot stays).
+             */
+            item_id?: string | null;
+            kind: components["schemas"]["PronunciationKind"];
+            model_version?: string | null;
+            phonemes?: components["schemas"]["PhonemeScore"][] | null;
+            /**
+             * Format: float
+             * @description 0–100, one decimal.
+             */
+            score?: number | null;
+            /** Format: date-time */
+            scored_at?: string | null;
+            spoken_ipa?: string | null;
+            status: components["schemas"]["AttemptStatus"];
+            target_ipa: string;
+            target_text: string;
+        };
+        /**
+         * @description Why an attempt failed: unreadable audio, AI service down for too long, or repeated errors.
+         * @enum {string}
+         */
+        AttemptError: "audio_invalid" | "ai_unavailable" | "scoring_failed";
+        /** @enum {string} */
+        AttemptStatus: "queued" | "processing" | "done" | "failed";
         CategorySummary: {
             category: string;
             /** Format: int64 */
@@ -859,6 +947,38 @@ export interface components {
             /** Format: int64 */
             talent_count: number;
         };
+        Page_Attempt: {
+            items: {
+                /** Format: date-time */
+                created_at: string;
+                /** Format: int32 */
+                duration_ms: number;
+                error_code?: components["schemas"]["AttemptError"] | null;
+                /** Format: uuid */
+                id: string;
+                /**
+                 * Format: uuid
+                 * @description `null` when the item was deleted later (the target snapshot stays).
+                 */
+                item_id?: string | null;
+                kind: components["schemas"]["PronunciationKind"];
+                model_version?: string | null;
+                phonemes?: components["schemas"]["PhonemeScore"][] | null;
+                /**
+                 * Format: float
+                 * @description 0–100, one decimal.
+                 */
+                score?: number | null;
+                /** Format: date-time */
+                scored_at?: string | null;
+                spoken_ipa?: string | null;
+                status: components["schemas"]["AttemptStatus"];
+                target_ipa: string;
+                target_text: string;
+            }[];
+            /** Format: uuid */
+            next_cursor?: string | null;
+        };
         Page_ConversationTopic: {
             items: {
                 /** Format: date-time */
@@ -937,6 +1057,17 @@ export interface components {
             /** Format: uuid */
             next_cursor?: string | null;
         };
+        /** @description Per-phoneme feedback. `expected` is empty for an extra phoneme, `spoken` for a missing one. */
+        PhonemeScore: {
+            expected: string;
+            spoken: string;
+            status: components["schemas"]["PhonemeStatus"];
+        };
+        /**
+         * @description How one target phoneme was pronounced.
+         * @enum {string}
+         */
+        PhonemeStatus: "correct" | "substituted" | "missing" | "extra";
         /** @description RFC 9457 problem details. */
         Problem: {
             detail?: string | null;
@@ -997,6 +1128,18 @@ export interface components {
          * @enum {string}
          */
         Scope: "global" | "organization";
+        SubmitAttemptForm: {
+            /**
+             * Format: binary
+             * @description WAV, PCM 16-bit mono, 8–48 kHz, 0.3–15 s, at most 1.5 MB.
+             */
+            audio: string;
+            /**
+             * Format: uuid
+             * @description Pronunciation item from the catalog.
+             */
+            item_id: string;
+        };
         TalentDetail: {
             active: boolean;
             /**
@@ -2560,6 +2703,162 @@ export interface operations {
                 };
             };
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_pronunciation_attempts: {
+        parameters: {
+            query?: {
+                /** @description Only attempts for this item. */
+                item_id?: string;
+                /** @description Id of the last attempt of the previous page. */
+                cursor?: string;
+                /** @description 1–100, default 20. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_Attempt"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    submit_pronunciation_attempt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["SubmitAttemptForm"];
+            };
+        };
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Attempt"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Item tidak ada atau tidak terlihat */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_pronunciation_attempt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Attempt"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_pronunciation_attempt_audio: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "audio/wav": number[];
+                };
+            };
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

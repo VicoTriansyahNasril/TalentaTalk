@@ -2281,6 +2281,246 @@
         ]
       }
     },
+    "/v1/pronunciation/attempts": {
+      "get": {
+        "tags": [
+          "practice"
+        ],
+        "summary": "The caller's own attempts, newest first.",
+        "operationId": "list_pronunciation_attempts",
+        "parameters": [
+          {
+            "name": "item_id",
+            "in": "query",
+            "description": "Only attempts for this item.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "Id of the last attempt of the previous page.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "1–100, default 20.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_Attempt"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "practice"
+        ],
+        "summary": "Upload a recording for a catalog item; scoring runs in the background (poll the attempt).",
+        "operationId": "submit_pronunciation_attempt",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitAttemptForm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Attempt"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Item tidak ada atau tidak terlihat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/pronunciation/attempts/{id}": {
+      "get": {
+        "tags": [
+          "practice"
+        ],
+        "summary": "One own attempt (poll until `status` is `done` or `failed`).",
+        "operationId": "get_pronunciation_attempt",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Attempt"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/pronunciation/attempts/{id}/audio": {
+      "get": {
+        "tags": [
+          "practice"
+        ],
+        "summary": "The original recording of one own attempt.",
+        "operationId": "get_pronunciation_attempt_audio",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "audio/wav": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "format": "int32",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/v1/talents": {
       "get": {
         "tags": [
@@ -2660,6 +2900,117 @@
   },
   "components": {
     "schemas": {
+      "Attempt": {
+        "type": "object",
+        "description": "One practice attempt. Score fields are set once `status` is `done`.",
+        "required": [
+          "id",
+          "kind",
+          "target_text",
+          "target_ipa",
+          "status",
+          "duration_ms",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "duration_ms": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "error_code": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AttemptError"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "item_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "`null` when the item was deleted later (the target snapshot stays)."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/PronunciationKind"
+          },
+          "model_version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "phonemes": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/PhonemeScore"
+            }
+          },
+          "score": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float",
+            "description": "0–100, one decimal."
+          },
+          "scored_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "spoken_ipa": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/AttemptStatus"
+          },
+          "target_ipa": {
+            "type": "string"
+          },
+          "target_text": {
+            "type": "string"
+          }
+        }
+      },
+      "AttemptError": {
+        "type": "string",
+        "description": "Why an attempt failed: unreadable audio, AI service down for too long, or repeated errors.",
+        "enum": [
+          "audio_invalid",
+          "ai_unavailable",
+          "scoring_failed"
+        ]
+      },
+      "AttemptStatus": {
+        "type": "string",
+        "enum": [
+          "queued",
+          "processing",
+          "done",
+          "failed"
+        ]
+      },
       "CategorySummary": {
         "type": "object",
         "required": [
@@ -3235,6 +3586,117 @@
           }
         }
       },
+      "Page_Attempt": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "One practice attempt. Score fields are set once `status` is `done`.",
+              "required": [
+                "id",
+                "kind",
+                "target_text",
+                "target_ipa",
+                "status",
+                "duration_ms",
+                "created_at"
+              ],
+              "properties": {
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "duration_ms": {
+                  "type": "integer",
+                  "format": "int32"
+                },
+                "error_code": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/AttemptError"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "item_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid",
+                  "description": "`null` when the item was deleted later (the target snapshot stays)."
+                },
+                "kind": {
+                  "$ref": "#/components/schemas/PronunciationKind"
+                },
+                "model_version": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "phonemes": {
+                  "type": [
+                    "array",
+                    "null"
+                  ],
+                  "items": {
+                    "$ref": "#/components/schemas/PhonemeScore"
+                  }
+                },
+                "score": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "format": "float",
+                  "description": "0–100, one decimal."
+                },
+                "scored_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "spoken_ipa": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "status": {
+                  "$ref": "#/components/schemas/AttemptStatus"
+                },
+                "target_ipa": {
+                  "type": "string"
+                },
+                "target_text": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
       "Page_ConversationTopic": {
         "type": "object",
         "required": [
@@ -3516,6 +3978,36 @@
           }
         }
       },
+      "PhonemeScore": {
+        "type": "object",
+        "description": "Per-phoneme feedback. `expected` is empty for an extra phoneme, `spoken` for a missing one.",
+        "required": [
+          "expected",
+          "spoken",
+          "status"
+        ],
+        "properties": {
+          "expected": {
+            "type": "string"
+          },
+          "spoken": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PhonemeStatus"
+          }
+        }
+      },
+      "PhonemeStatus": {
+        "type": "string",
+        "description": "How one target phoneme was pronounced.",
+        "enum": [
+          "correct",
+          "substituted",
+          "missing",
+          "extra"
+        ]
+      },
       "Problem": {
         "type": "object",
         "description": "RFC 9457 problem details.",
@@ -3710,6 +4202,25 @@
           "global",
           "organization"
         ]
+      },
+      "SubmitAttemptForm": {
+        "type": "object",
+        "required": [
+          "item_id",
+          "audio"
+        ],
+        "properties": {
+          "audio": {
+            "type": "string",
+            "format": "binary",
+            "description": "WAV, PCM 16-bit mono, 8–48 kHz, 0.3–15 s, at most 1.5 MB."
+          },
+          "item_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Pronunciation item from the catalog."
+          }
+        }
       },
       "TalentDetail": {
         "type": "object",
@@ -4055,6 +4566,10 @@
     {
       "name": "catalog",
       "description": "Katalog materi (baca saja) untuk talenta"
+    },
+    {
+      "name": "practice",
+      "description": "Latihan pengucapan: unggah rekaman dan hasil penilaian"
     }
   ]
 }
