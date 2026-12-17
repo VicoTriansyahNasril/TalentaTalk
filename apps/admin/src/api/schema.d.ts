@@ -211,6 +211,78 @@ export interface paths {
         patch: operations["update_conversation_topic"];
         trace?: never;
     };
+    "/v1/exam-sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The caller's own sessions (exams and placements), newest first. */
+        get: operations["list_exam_sessions"];
+        put?: never;
+        /** Starts an exam on an active set (snapshotting its sentences), or resumes the running one. */
+        post: operations["start_exam_session"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/exam-sessions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One own session with its answers; `result` once completed (poll while `scoring`). */
+        get: operations["get_exam_session"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/exam-sessions/{id}/answers/{position}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Records (or re-records) the answer for one position; scoring runs in the background. */
+        post: operations["answer_exam_item"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/exam-sessions/{id}/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ends the session: unanswered sentences count 0; completes as soon as every recording is
+         *     scored (`scoring` until then). Idempotent.
+         */
+        post: operations["finish_exam_session"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/exam-sets": {
         parameters: {
             query?: never;
@@ -513,6 +585,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/placement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The caller's placement state: none / completed (level) / skipped. */
+        get: operations["get_placement_status"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/placement/skip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Skips the pre-test for now (level `beginner`); 409 once a pre-test was completed. */
+        post: operations["skip_placement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/placement/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Starts the pre-test on the placement set (or resumes the running one). Retakes are allowed. */
+        post: operations["start_placement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/pronunciation-items": {
         parameters: {
             query?: never;
@@ -591,7 +714,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The caller's own attempts, newest first. */
+        /** The caller's own practice attempts, newest first (exam answers are listed per session). */
         get: operations["list_pronunciation_attempts"];
         put?: never;
         /** Upload a recording for a catalog item; scoring runs in the background (poll the attempt). */
@@ -744,6 +867,18 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AnswerForm: {
+            /**
+             * Format: binary
+             * @description WAV, PCM 16-bit mono, 8–48 kHz, 0.3–15 s, at most 1.5 MB.
+             */
+            audio: string;
+        };
+        /**
+         * @description How one answer ended up, derived from its newest attempt.
+         * @enum {string}
+         */
+        AnswerOutcome: "unanswered" | "pending" | "scored" | "failed";
         /** @description One practice attempt. Score fields are set once `status` is `done`. */
         Attempt: {
             /** Format: date-time */
@@ -854,6 +989,18 @@ export interface components {
         };
         /** @enum {string} */
         Difficulty: "easy" | "medium" | "hard";
+        /** @description One sentence of the session with its newest recording. */
+        ExamAnswer: {
+            attempt?: components["schemas"]["Attempt"] | null;
+            ipa: string;
+            outcome: components["schemas"]["AnswerOutcome"];
+            /**
+             * Format: int32
+             * @description 1-based.
+             */
+            position: number;
+            sentence: string;
+        };
         ExamItem: {
             /** Format: uuid */
             id: string;
@@ -864,6 +1011,66 @@ export interface components {
              */
             position: number;
             sentence: string;
+        };
+        /** @enum {string} */
+        ExamPurpose: "exam" | "placement";
+        /** @description Analysis of a completed session. */
+        ExamResult: {
+            /**
+             * Format: int32
+             * @description Scoring failed; left out of the score.
+             */
+            failed: number;
+            level?: components["schemas"]["TopicLevel"] | null;
+            /** Format: float */
+            score?: number | null;
+            /** Format: int32 */
+            scored: number;
+            /**
+             * Format: int32
+             * @description Not recorded; counted as 0.
+             */
+            skipped: number;
+            /** @description Worst first, at most 10. */
+            weak_phonemes: components["schemas"]["WeakPhoneme"][];
+        };
+        ExamSession: components["schemas"]["ExamSessionSummary"] & {
+            /** @description Ordered by `position`. */
+            answers: components["schemas"]["ExamAnswer"][];
+            result?: components["schemas"]["ExamResult"] | null;
+        };
+        /** @description One exam or placement session without its answers (history rows). */
+        ExamSessionSummary: {
+            /**
+             * Format: int64
+             * @description Positions with a recording.
+             */
+            answered_count: number;
+            category: string;
+            /** Format: date-time */
+            completed_at?: string | null;
+            /**
+             * Format: uuid
+             * @description `null` when the set was deleted later (the snapshot stays).
+             */
+            exam_set_id?: string | null;
+            /** Format: date-time */
+            finished_at?: string | null;
+            /** Format: uuid */
+            id: string;
+            /** Format: int32 */
+            item_count: number;
+            level?: components["schemas"]["TopicLevel"] | null;
+            purpose: components["schemas"]["ExamPurpose"];
+            /**
+             * Format: float
+             * @description 0–100, one decimal; set once `completed` (`null` if nothing could be scored).
+             */
+            score?: number | null;
+            /** Format: date-time */
+            started_at: string;
+            status: components["schemas"]["SessionStatus"];
+            title: string;
         };
         ExamSet: {
             active: boolean;
@@ -993,6 +1200,42 @@ export interface components {
             /** Format: uuid */
             next_cursor?: string | null;
         };
+        Page_ExamSessionSummary: {
+            items: {
+                /**
+                 * Format: int64
+                 * @description Positions with a recording.
+                 */
+                answered_count: number;
+                category: string;
+                /** Format: date-time */
+                completed_at?: string | null;
+                /**
+                 * Format: uuid
+                 * @description `null` when the set was deleted later (the snapshot stays).
+                 */
+                exam_set_id?: string | null;
+                /** Format: date-time */
+                finished_at?: string | null;
+                /** Format: uuid */
+                id: string;
+                /** Format: int32 */
+                item_count: number;
+                level?: components["schemas"]["TopicLevel"] | null;
+                purpose: components["schemas"]["ExamPurpose"];
+                /**
+                 * Format: float
+                 * @description 0–100, one decimal; set once `completed` (`null` if nothing could be scored).
+                 */
+                score?: number | null;
+                /** Format: date-time */
+                started_at: string;
+                status: components["schemas"]["SessionStatus"];
+                title: string;
+            }[];
+            /** Format: uuid */
+            next_cursor?: string | null;
+        };
         Page_ExamSet: {
             items: {
                 active: boolean;
@@ -1068,6 +1311,28 @@ export interface components {
          * @enum {string}
          */
         PhonemeStatus: "correct" | "substituted" | "missing" | "extra";
+        /** @enum {string} */
+        PlacementState: "none" | "completed" | "skipped";
+        PlacementStatus: {
+            /** @description A placement set exists for the caller. */
+            available: boolean;
+            level?: components["schemas"]["TopicLevel"] | null;
+            /**
+             * Format: uuid
+             * @description Own placement session still running or being scored (resume or wait for it).
+             */
+            pending_session_id?: string | null;
+            /** Format: float */
+            score?: number | null;
+            /**
+             * Format: uuid
+             * @description Session of the current result (completed only).
+             */
+            session_id?: string | null;
+            status: components["schemas"]["PlacementState"];
+            /** Format: date-time */
+            taken_at?: string | null;
+        };
         /** @description RFC 9457 problem details. */
         Problem: {
             detail?: string | null;
@@ -1128,6 +1393,12 @@ export interface components {
          * @enum {string}
          */
         Scope: "global" | "organization";
+        /** @enum {string} */
+        SessionStatus: "in_progress" | "scoring" | "completed";
+        StartExam: {
+            /** Format: uuid */
+            exam_set_id: string;
+        };
         SubmitAttemptForm: {
             /**
              * Format: binary
@@ -1223,6 +1494,25 @@ export interface components {
             /** Format: uuid */
             id: string;
             name: string;
+        };
+        /** @description A target phoneme the talent got wrong at least once in this session. */
+        WeakPhoneme: {
+            /**
+             * Format: float
+             * @description `errors / occurrences`, 0–1 (two decimals).
+             */
+            error_rate: number;
+            /**
+             * Format: int32
+             * @description Times it was substituted or missing.
+             */
+            errors: number;
+            /**
+             * Format: int32
+             * @description Times it was expected.
+             */
+            occurrences: number;
+            phoneme: string;
         };
     };
     responses: never;
@@ -1653,6 +1943,215 @@ export interface operations {
                 };
             };
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_exam_sessions: {
+        parameters: {
+            query?: {
+                purpose?: components["schemas"]["ExamPurpose"];
+                /** @description Id of the last session of the previous page. */
+                cursor?: string;
+                /** @description 1–100, default 20. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_ExamSessionSummary"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    start_exam_session: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartExam"];
+            };
+        };
+        responses: {
+            /** @description Sesi yang sedang berjalan dilanjutkan */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamSession"];
+                };
+            };
+            /** @description Sesi baru */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamSession"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Set tidak ada, nonaktif, atau kosong */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_exam_session: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamSession"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    answer_exam_item: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                /** @description 1-based */
+                position: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["AnswerForm"];
+            };
+        };
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Attempt"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Sesi sudah selesai */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    finish_exam_session: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamSession"];
+                };
+            };
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2462,6 +2961,115 @@ export interface operations {
                 };
             };
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_placement_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlacementStatus"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    skip_placement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlacementStatus"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Pre-test sudah diselesaikan */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    start_placement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sesi pre-test yang berjalan dilanjutkan */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamSession"];
+                };
+            };
+            /** @description Sesi pre-test baru */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamSession"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Pre-test belum tersedia */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -689,6 +689,325 @@
         ]
       }
     },
+    "/v1/exam-sessions": {
+      "get": {
+        "tags": [
+          "exams"
+        ],
+        "summary": "The caller's own sessions (exams and placements), newest first.",
+        "operationId": "list_exam_sessions",
+        "parameters": [
+          {
+            "name": "purpose",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ExamPurpose"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "Id of the last session of the previous page.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "1–100, default 20.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_ExamSessionSummary"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "exams"
+        ],
+        "summary": "Starts an exam on an active set (snapshotting its sentences), or resumes the running one.",
+        "operationId": "start_exam_session",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartExam"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Sesi yang sedang berjalan dilanjutkan",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExamSession"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Sesi baru",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExamSession"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Set tidak ada, nonaktif, atau kosong",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/exam-sessions/{id}": {
+      "get": {
+        "tags": [
+          "exams"
+        ],
+        "summary": "One own session with its answers; `result` once completed (poll while `scoring`).",
+        "operationId": "get_exam_session",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExamSession"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/exam-sessions/{id}/answers/{position}": {
+      "post": {
+        "tags": [
+          "exams"
+        ],
+        "summary": "Records (or re-records) the answer for one position; scoring runs in the background.",
+        "operationId": "answer_exam_item",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "position",
+            "in": "path",
+            "description": "1-based",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/AnswerForm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Attempt"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Sesi sudah selesai",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/exam-sessions/{id}/finish": {
+      "post": {
+        "tags": [
+          "exams"
+        ],
+        "summary": "Ends the session: unanswered sentences count 0; completes as soon as every recording is\nscored (`scoring` until then). Idempotent.",
+        "operationId": "finish_exam_session",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExamSession"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/v1/exam-sets": {
       "get": {
         "tags": [
@@ -1910,6 +2229,139 @@
         ]
       }
     },
+    "/v1/placement": {
+      "get": {
+        "tags": [
+          "exams"
+        ],
+        "summary": "The caller's placement state: none / completed (level) / skipped.",
+        "operationId": "get_placement_status",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlacementStatus"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/placement/skip": {
+      "post": {
+        "tags": [
+          "exams"
+        ],
+        "summary": "Skips the pre-test for now (level `beginner`); 409 once a pre-test was completed.",
+        "operationId": "skip_placement",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlacementStatus"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Pre-test sudah diselesaikan",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/placement/start": {
+      "post": {
+        "tags": [
+          "exams"
+        ],
+        "summary": "Starts the pre-test on the placement set (or resumes the running one). Retakes are allowed.",
+        "operationId": "start_placement",
+        "responses": {
+          "200": {
+            "description": "Sesi pre-test yang berjalan dilanjutkan",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExamSession"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Sesi pre-test baru",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExamSession"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Pre-test belum tersedia",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/v1/pronunciation-items": {
       "get": {
         "tags": [
@@ -2286,7 +2738,7 @@
         "tags": [
           "practice"
         ],
-        "summary": "The caller's own attempts, newest first.",
+        "summary": "The caller's own practice attempts, newest first (exam answers are listed per session).",
         "operationId": "list_pronunciation_attempts",
         "parameters": [
           {
@@ -2900,6 +3352,29 @@
   },
   "components": {
     "schemas": {
+      "AnswerForm": {
+        "type": "object",
+        "required": [
+          "audio"
+        ],
+        "properties": {
+          "audio": {
+            "type": "string",
+            "format": "binary",
+            "description": "WAV, PCM 16-bit mono, 8–48 kHz, 0.3–15 s, at most 1.5 MB."
+          }
+        }
+      },
+      "AnswerOutcome": {
+        "type": "string",
+        "description": "How one answer ended up, derived from its newest attempt.",
+        "enum": [
+          "unanswered",
+          "pending",
+          "scored",
+          "failed"
+        ]
+      },
       "Attempt": {
         "type": "object",
         "description": "One practice attempt. Score fields are set once `status` is `done`.",
@@ -3291,6 +3766,42 @@
           "hard"
         ]
       },
+      "ExamAnswer": {
+        "type": "object",
+        "description": "One sentence of the session with its newest recording.",
+        "required": [
+          "position",
+          "sentence",
+          "ipa",
+          "outcome"
+        ],
+        "properties": {
+          "attempt": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Attempt"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ipa": {
+            "type": "string"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/AnswerOutcome"
+          },
+          "position": {
+            "type": "integer",
+            "format": "int32",
+            "description": "1-based."
+          },
+          "sentence": {
+            "type": "string"
+          }
+        }
+      },
       "ExamItem": {
         "type": "object",
         "required": [
@@ -3313,6 +3824,182 @@
             "description": "1-based, dense within the set."
           },
           "sentence": {
+            "type": "string"
+          }
+        }
+      },
+      "ExamPurpose": {
+        "type": "string",
+        "enum": [
+          "exam",
+          "placement"
+        ]
+      },
+      "ExamResult": {
+        "type": "object",
+        "description": "Analysis of a completed session.",
+        "required": [
+          "scored",
+          "skipped",
+          "failed",
+          "weak_phonemes"
+        ],
+        "properties": {
+          "failed": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Scoring failed; left out of the score."
+          },
+          "level": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TopicLevel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "score": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float"
+          },
+          "scored": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "skipped": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Not recorded; counted as 0."
+          },
+          "weak_phonemes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WeakPhoneme"
+            },
+            "description": "Worst first, at most 10."
+          }
+        }
+      },
+      "ExamSession": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ExamSessionSummary"
+          },
+          {
+            "type": "object",
+            "required": [
+              "answers"
+            ],
+            "properties": {
+              "answers": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ExamAnswer"
+                },
+                "description": "Ordered by `position`."
+              },
+              "result": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/ExamResult",
+                    "description": "Only when `status` is `completed`."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "ExamSessionSummary": {
+        "type": "object",
+        "description": "One exam or placement session without its answers (history rows).",
+        "required": [
+          "id",
+          "purpose",
+          "title",
+          "category",
+          "status",
+          "item_count",
+          "answered_count",
+          "started_at"
+        ],
+        "properties": {
+          "answered_count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Positions with a recording."
+          },
+          "category": {
+            "type": "string"
+          },
+          "completed_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "exam_set_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "`null` when the set was deleted later (the snapshot stays)."
+          },
+          "finished_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "item_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "level": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TopicLevel",
+                "description": "Placement sessions only."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "purpose": {
+            "$ref": "#/components/schemas/ExamPurpose"
+          },
+          "score": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float",
+            "description": "0–100, one decimal; set once `completed` (`null` if nothing could be scored)."
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SessionStatus"
+          },
+          "title": {
             "type": "string"
           }
         }
@@ -3750,6 +4437,110 @@
           }
         }
       },
+      "Page_ExamSessionSummary": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "One exam or placement session without its answers (history rows).",
+              "required": [
+                "id",
+                "purpose",
+                "title",
+                "category",
+                "status",
+                "item_count",
+                "answered_count",
+                "started_at"
+              ],
+              "properties": {
+                "answered_count": {
+                  "type": "integer",
+                  "format": "int64",
+                  "description": "Positions with a recording."
+                },
+                "category": {
+                  "type": "string"
+                },
+                "completed_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "exam_set_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid",
+                  "description": "`null` when the set was deleted later (the snapshot stays)."
+                },
+                "finished_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "item_count": {
+                  "type": "integer",
+                  "format": "int32"
+                },
+                "level": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/TopicLevel",
+                      "description": "Placement sessions only."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "purpose": {
+                  "$ref": "#/components/schemas/ExamPurpose"
+                },
+                "score": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "format": "float",
+                  "description": "0–100, one decimal; set once `completed` (`null` if nothing could be scored)."
+                },
+                "started_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "status": {
+                  "$ref": "#/components/schemas/SessionStatus"
+                },
+                "title": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
       "Page_ExamSet": {
         "type": "object",
         "required": [
@@ -4008,6 +4799,71 @@
           "extra"
         ]
       },
+      "PlacementState": {
+        "type": "string",
+        "enum": [
+          "none",
+          "completed",
+          "skipped"
+        ]
+      },
+      "PlacementStatus": {
+        "type": "object",
+        "required": [
+          "status",
+          "available"
+        ],
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "description": "A placement set exists for the caller."
+          },
+          "level": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TopicLevel",
+                "description": "Current starting level (`beginner` after a skip)."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pending_session_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Own placement session still running or being scored (resume or wait for it)."
+          },
+          "score": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float"
+          },
+          "session_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Session of the current result (completed only)."
+          },
+          "status": {
+            "$ref": "#/components/schemas/PlacementState"
+          },
+          "taken_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
       "Problem": {
         "type": "object",
         "description": "RFC 9457 problem details.",
@@ -4202,6 +5058,26 @@
           "global",
           "organization"
         ]
+      },
+      "SessionStatus": {
+        "type": "string",
+        "enum": [
+          "in_progress",
+          "scoring",
+          "completed"
+        ]
+      },
+      "StartExam": {
+        "type": "object",
+        "required": [
+          "exam_set_id"
+        ],
+        "properties": {
+          "exam_set_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
       },
       "SubmitAttemptForm": {
         "type": "object",
@@ -4532,6 +5408,36 @@
             "type": "string"
           }
         }
+      },
+      "WeakPhoneme": {
+        "type": "object",
+        "description": "A target phoneme the talent got wrong at least once in this session.",
+        "required": [
+          "phoneme",
+          "errors",
+          "occurrences",
+          "error_rate"
+        ],
+        "properties": {
+          "error_rate": {
+            "type": "number",
+            "format": "float",
+            "description": "`errors / occurrences`, 0–1 (two decimals)."
+          },
+          "errors": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Times it was substituted or missing."
+          },
+          "occurrences": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Times it was expected."
+          },
+          "phoneme": {
+            "type": "string"
+          }
+        }
       }
     },
     "securitySchemes": {
@@ -4570,6 +5476,10 @@
     {
       "name": "practice",
       "description": "Latihan pengucapan: unggah rekaman dan hasil penilaian"
+    },
+    {
+      "name": "exams",
+      "description": "Ujian pengucapan dan pre-test: sesi, jawaban, hasil, riwayat"
     }
   ]
 }
