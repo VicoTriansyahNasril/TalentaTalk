@@ -8,6 +8,7 @@ use crate::{
     error::{FieldError, Problem},
     orgs,
     routes::health,
+    talents,
 };
 
 #[derive(OpenApi)]
@@ -25,6 +26,14 @@ use crate::{
         orgs::create,
         orgs::update,
         orgs::create_admin,
+        talents::routes::list,
+        talents::routes::create,
+        talents::routes::detail,
+        talents::routes::update,
+        talents::routes::deactivate,
+        talents::routes::activate,
+        talents::import::import,
+        talents::import::template,
     ),
     components(schemas(
         health::Health,
@@ -44,12 +53,20 @@ use crate::{
         orgs::UpdateOrganization,
         orgs::CreateMember,
         orgs::UserRef,
+        talents::routes::TalentSummary,
+        talents::routes::TalentDetail,
+        talents::routes::CreateTalent,
+        talents::routes::UpdateTalent,
+        talents::import::ImportResult,
+        talents::import::ImportReport,
+        talents::import::RowError,
     )),
     modifiers(&BearerAuth),
     tags(
         (name = "system", description = "Health & readiness"),
         (name = "auth", description = "Login, sesi, dan profil"),
         (name = "organizations", description = "Kelola organisasi (platform admin)"),
+        (name = "talents", description = "Kelola talenta (admin organisasi)"),
     )
 )]
 pub struct ApiDoc;

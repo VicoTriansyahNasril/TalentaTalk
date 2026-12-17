@@ -8,6 +8,7 @@ pub mod orgs;
 pub mod pagination;
 pub mod routes;
 pub mod state;
+pub mod talents;
 pub mod users;
 pub mod validate;
 
@@ -43,7 +44,8 @@ pub fn router(state: AppState, config: &Config) -> Router {
             get(|| async { Json(openapi::ApiDoc::openapi()) }),
         )
         .merge(auth::routes::router())
-        .merge(orgs::router());
+        .merge(orgs::router())
+        .merge(talents::router());
 
     let cors = CorsLayer::new()
         .allow_origin(AllowOrigin::list(origins))
