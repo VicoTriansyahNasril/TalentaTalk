@@ -62,6 +62,10 @@ lint:
     cd apps/admin && npm run lint && npm run typecheck
     cd apps/mobile && flutter analyze
 
+# Load test against a running API (throwaway database!). Admin password: LOADTEST_ADMIN_PASSWORD.
+loadtest admin_email *args:
+    python3 scripts/loadtest.py --admin-email {{admin_email}} {{args}}
+
 # Export OpenAPI from the Rust API and regenerate the admin TS client.
 gen-api:
     cd services/api && cargo run -q -- export-openapi ../../contracts/openapi.json
