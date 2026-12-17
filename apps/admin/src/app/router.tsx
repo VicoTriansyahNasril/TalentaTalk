@@ -9,8 +9,13 @@ import { PronunciationPage } from '../features/materials/PronunciationPage'
 import { TopicsPage } from '../features/materials/TopicsPage'
 import { OrganizationsPage } from '../features/organizations/OrganizationsPage'
 import { TalentsPage } from '../features/talents/TalentsPage'
-import { Dashboard, Layout } from './Layout'
+import { DashboardPage } from '../features/analytics/DashboardPage'
+import { TalentConversationPage } from '../features/talents/TalentConversationPage'
+import { TalentExamPage } from '../features/talents/TalentExamPage'
+import { TalentProgressPage } from '../features/talents/TalentProgressPage'
+import { Layout } from './Layout'
 
+const orgAdmins = (page: ReactNode) => <RequireAuth roles={['org_admin']}>{page}</RequireAuth>
 const admins = (page: ReactNode) => <RequireAuth roles={['org_admin', 'platform_admin']}>{page}</RequireAuth>
 
 export const routes: RouteObject[] = [
@@ -23,7 +28,7 @@ export const routes: RouteObject[] = [
       </RequireAuth>
     ),
     children: [
-      { index: true, element: <Dashboard /> },
+      { index: true, element: <DashboardPage /> },
       {
         path: 'talents',
         element: (
@@ -32,6 +37,9 @@ export const routes: RouteObject[] = [
           </RequireAuth>
         ),
       },
+      { path: 'talents/:id', element: orgAdmins(<TalentProgressPage />) },
+      { path: 'talents/:id/exams/:sessionId', element: orgAdmins(<TalentExamPage />) },
+      { path: 'talents/:id/conversations/:sessionId', element: orgAdmins(<TalentConversationPage />) },
       {
         path: 'organizations',
         element: (

@@ -121,15 +121,3 @@ export function Layout() {
     </Box>
   )
 }
-
-export function Dashboard() {
-  const { user } = useAuth()
-  return (
-    <Box>
-      <Typography variant="h5" component="h1" gutterBottom>
-        Halo, {user?.name}
-      </Typography>
-      <Typography color="text.secondary">Dashboard analitik akan dibangun di tahap M6.</Typography>
-    </Box>
-  )
-}

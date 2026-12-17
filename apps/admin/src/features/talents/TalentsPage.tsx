@@ -6,6 +6,7 @@ import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Chip from '@mui/material/Chip'
 import IconButton from '@mui/material/IconButton'
+import Link from '@mui/material/Link'
 import Paper from '@mui/material/Paper'
 import Stack from '@mui/material/Stack'
 import Table from '@mui/material/Table'
@@ -17,6 +18,7 @@ import TableRow from '@mui/material/TableRow'
 import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
 import { useState } from 'react'
+import { Link as RouterLink } from 'react-router'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { useDebounced } from '../../hooks/useDebounced'
 import { type TalentSummary, useSetTalentActive, useTalents } from './api'
@@ -70,7 +72,11 @@ export function TalentsPage() {
           <TableBody>
             {rows.map((t) => (
               <TableRow key={t.id} hover>
-                <TableCell>{t.name}</TableCell>
+                <TableCell>
+                  <Link component={RouterLink} to={`/talents/${t.id}`}>
+                    {t.name}
+                  </Link>
+                </TableCell>
                 <TableCell>{t.email}</TableCell>
                 <TableCell>
                   <Chip size="small" label={t.active ? 'Aktif' : 'Nonaktif'} color={t.active ? 'success' : 'default'} />
