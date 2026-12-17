@@ -126,6 +126,7 @@ pub async fn setup() -> Option<TestCtx> {
         redis_namespace: db_name.clone(),
         job_runner_enabled: false,
         job_concurrency: 4,
+        retention: Default::default(),
         storage: talentatalk_api::storage::StorageConfig::memory(),
     };
     let store = std::sync::Arc::new(talentatalk_api::storage::MemoryStore::default());

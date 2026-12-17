@@ -33,6 +33,27 @@ pub struct Config {
     pub job_concurrency: usize,
     /// Where recordings are stored (`STORAGE_PROVIDER`, `S3_*`).
     pub storage: StorageConfig,
+    /// How long finished jobs and recordings are kept.
+    pub retention: RetentionConfig,
+}
+
+/// Retention windows in days (`JOB_RETENTION_DAYS`, `FAILED_JOB_RETENTION_DAYS`,
+/// `AUDIO_RETENTION_DAYS`; `AUDIO_RETENTION_DAYS=0` keeps recordings forever).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RetentionConfig {
+    pub job_days: u32,
+    pub failed_job_days: u32,
+    pub audio_days: u32,
+}
+
+impl Default for RetentionConfig {
+    fn default() -> Self {
+        Self {
+            job_days: 7,
+            failed_job_days: 30,
+            audio_days: 90,
+        }
+    }
 }
 
 impl Config {
@@ -61,6 +82,11 @@ impl Config {
                 .parse()
                 .context("JOB_CONCURRENCY must be a number")?,
             storage: storage_from_env()?,
+            retention: RetentionConfig {
+                job_days: days_var("JOB_RETENTION_DAYS", 7)?,
+                failed_job_days: days_var("FAILED_JOB_RETENTION_DAYS", 30)?,
+                audio_days: days_var("AUDIO_RETENTION_DAYS", 90)?,
+            },
         })
     }
 }
@@ -89,4 +115,14 @@ fn storage_from_env() -> Result<StorageConfig> {
         access_key: var_or("S3_ACCESS_KEY", ""),
         secret_key: Secret(var_or("S3_SECRET_KEY", "")),
     })
+}
+
+fn days_var(key: &str, default: u32) -> Result<u32> {
+    match env::var(key) {
+        Ok(v) if !v.trim().is_empty() => v
+            .trim()
+            .parse()
+            .with_context(|| format!("{key} must be a number of days")),
+        _ => Ok(default),
+    }
 }

@@ -81,6 +81,17 @@ async fn main() -> Result<()> {
         );
         return Ok(());
     }
+    // `talentatalk-api purge-expired` runs the retention sweep once (see `retention`).
+    if args.get(1).map(String::as_str) == Some("purge-expired") {
+        let config = Config::from_env()?;
+        let state = AppState::lazy(&config)?;
+        let report = talentatalk_api::retention::purge(&state, &config.retention).await?;
+        println!(
+            "deleted {} finished jobs and {} recordings",
+            report.jobs, report.recordings
+        );
+        return Ok(());
+    }
     tracing_subscriber::registry()
         .with(EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()))
         .with(fmt::layer().json().flatten_event(true))
@@ -96,6 +107,9 @@ async fn main() -> Result<()> {
     let runner = config
         .job_runner_enabled
         .then(|| talentatalk_api::jobs::spawn(state.clone(), config.job_concurrency));
+    let sweeper = config
+        .job_runner_enabled
+        .then(|| talentatalk_api::retention::spawn(state.clone()));
 
     let listener = TcpListener::bind(config.addr).await?;
     tracing::info!(addr = %config.addr, "talentatalk-api listening");
@@ -105,6 +119,9 @@ async fn main() -> Result<()> {
         .await?;
     // Let in-flight jobs finish; whatever is still running afterwards is picked up again
     // by another runner once its lease expires.
+    if let Some(sweeper) = sweeper {
+        sweeper.abort();
+    }
     if let Some(runner) = runner {
         runner.shutdown(std::time::Duration::from_secs(30)).await;
     }
