@@ -1,0 +1,27 @@
+name: talentatalk_mobile
+description: "TalentaTalk — aplikasi latihan bahasa Inggris untuk talenta."
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.13.7
+
+dependencies:
+  dio: ^5.11.1
+  equatable: ^3.0.0
+  flutter:
+    sdk: flutter
+  flutter_bloc: ^9.1.2
+  flutter_secure_storage: ^11.2.0
+  go_router: ^18.2.1
+  record: ^7.2.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  bloc_test: ^10.0.1
+  mocktail: ^1.0.5
+
+flutter:
+  uses-material-design: true
