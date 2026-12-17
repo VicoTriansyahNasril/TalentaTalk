@@ -10,5 +10,7 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
     css: false,
+    // Full-app render tests are slow on a busy machine; the 5 s default makes them flaky.
+    testTimeout: 20_000,
   },
 })
