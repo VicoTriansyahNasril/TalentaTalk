@@ -103,9 +103,10 @@ async fn main() -> Result<()> {
     axum::serve(listener, app)
         .with_graceful_shutdown(shutdown_signal())
         .await?;
-    // In-flight jobs are abandoned; their leases expire and another runner picks them up.
+    // Let in-flight jobs finish; whatever is still running afterwards is picked up again
+    // by another runner once its lease expires.
     if let Some(runner) = runner {
-        runner.abort();
+        runner.shutdown(std::time::Duration::from_secs(30)).await;
     }
     tracing::info!("shut down cleanly");
     Ok(())

@@ -261,3 +261,140 @@ async fn spawned_runner_is_woken_by_submissions() {
     assert_eq!(status, "done");
     ctx.cleanup().await;
 }
+
+/// Scorer that blocks attempts whose target text is "slow" until `open` is notified.
+struct GateScorer {
+    open: Arc<tokio::sync::Semaphore>,
+}
+
+impl talentatalk_api::scoring::Scorer for GateScorer {
+    fn score(
+        &self,
+        input: talentatalk_api::scoring::ScoreInput,
+    ) -> futures::future::BoxFuture<'_, Result<talentatalk_api::scoring::ScoreResult, ScoreError>> {
+        Box::pin(async move {
+            if input.target_text == "slow" {
+                let _permit = self.open.acquire().await.unwrap();
+            }
+            Ok(perfect_result())
+        })
+    }
+}
+
+async fn gated() -> Option<(TestCtx, Arc<tokio::sync::Semaphore>, String, String, String)> {
+    let open = Arc::new(tokio::sync::Semaphore::new(0));
+    let ctx = common::setup()
+        .await?
+        .with_scorer(Arc::new(GateScorer { open: open.clone() }));
+    let (org, admin) = ctx.org_admin("Acme").await;
+    let talent = ctx.talent(org, "t@acme.test").await;
+    let slow = ctx.practice_item(&admin, "slow", "sloʊ").await;
+    let fast = ctx.practice_item(&admin, "fast", "fæst").await;
+    Some((ctx, open, talent, slow, fast))
+}
+
+async fn wait_status(ctx: &TestCtx, talent: &str, id: &str, want: &str) -> bool {
+    for _ in 0..100 {
+        if attempt(ctx, talent, id).await["status"] == want {
+            return true;
+        }
+        tokio::time::sleep(Duration::from_millis(30)).await;
+    }
+    false
+}
+
+#[tokio::test]
+async fn slow_job_does_not_block_others() {
+    let Some((ctx, open, talent, slow, fast)) = gated().await else {
+        return;
+    };
+    let slow_id = submit(&ctx, &talent, &slow).await;
+    let mut fast_ids = Vec::new();
+    for _ in 0..3 {
+        fast_ids.push(submit(&ctx, &talent, &fast).await);
+    }
+    let runner = jobs::spawn(ctx.state.clone(), 2);
+    // With two slots, one stays busy with the slow job while the other works through the rest.
+    for id in &fast_ids {
+        assert!(
+            wait_status(&ctx, &talent, id, "done").await,
+            "fast attempt {id} not done"
+        );
+    }
+    assert_eq!(attempt(&ctx, &talent, &slow_id).await["status"], "processing");
+    open.add_permits(1);
+    assert!(wait_status(&ctx, &talent, &slow_id, "done").await);
+    runner.shutdown(Duration::from_secs(5)).await;
+    ctx.cleanup().await;
+}
+
+#[tokio::test]
+async fn shutdown_drains_in_flight_jobs_and_stops_claiming() {
+    let Some((ctx, open, talent, slow, fast)) = gated().await else {
+        return;
+    };
+    let slow_id = submit(&ctx, &talent, &slow).await;
+    let runner = jobs::spawn(ctx.state.clone(), 2);
+    assert!(wait_status(&ctx, &talent, &slow_id, "processing").await);
+    let release = {
+        let open = open.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(200)).await;
+            open.add_permits(1);
+        })
+    };
+    runner.shutdown(Duration::from_secs(5)).await;
+    release.await.unwrap();
+    assert_eq!(
+        attempt(&ctx, &talent, &slow_id).await["status"],
+        "done",
+        "drained before returning"
+    );
+    let later = submit(&ctx, &talent, &fast).await;
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert_eq!(
+        attempt(&ctx, &talent, &later).await["status"],
+        "queued",
+        "no claims after shutdown"
+    );
+    ctx.cleanup().await;
+}
+
+#[tokio::test]
+async fn lease_renewal_matches_claim() {
+    let scorer = FakeScorer::ok();
+    let Some((ctx, talent, item)) = setup(scorer).await else {
+        return;
+    };
+    submit(&ctx, &talent, &item).await;
+    let (id, attempts): (uuid::Uuid, i32) = sqlx::query_as("SELECT id, attempts FROM claim_jobs(1, 60)")
+        .fetch_one(&ctx.app)
+        .await
+        .unwrap();
+    assert_eq!(attempts, 1);
+    let extend = |n: i32| {
+        let app = ctx.app.clone();
+        async move {
+            sqlx::query_scalar::<_, bool>("SELECT extend_job_lease($1, $2, 600)")
+                .bind(id)
+                .bind(n)
+                .fetch_one(&app)
+                .await
+                .unwrap()
+        }
+    };
+    assert!(!extend(2).await, "another claim's attempt number");
+    assert!(extend(1).await);
+    let remaining: f64 =
+        sqlx::query_scalar("SELECT extract(epoch FROM locked_until - now())::float8 FROM jobs")
+            .fetch_one(&ctx.owner)
+            .await
+            .unwrap();
+    assert!(remaining > 500.0, "{remaining}");
+    sqlx::query("UPDATE jobs SET status = 'done', locked_until = NULL")
+        .execute(&ctx.owner)
+        .await
+        .unwrap();
+    assert!(!extend(1).await, "finished jobs are not renewed");
+    ctx.cleanup().await;
+}

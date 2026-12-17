@@ -79,55 +79,145 @@ pub fn decide(err: &ScoreError, attempts: i32, max_attempts: i32, age: Duration)
     }
 }
 
-/// Claims up to `limit` due jobs and processes them concurrently; returns how many were claimed.
-pub async fn run_once(state: &AppState, limit: i64) -> anyhow::Result<usize> {
-    let jobs: Vec<ClaimedJob> = sqlx::query_as(
+/// A running job renews its lease this often (a third of the lease).
+pub const RENEW_EVERY: Duration = Duration::from_secs(LEASE_SECS as u64 / 3);
+
+async fn claim(state: &AppState, limit: usize) -> Result<Vec<ClaimedJob>, sqlx::Error> {
+    sqlx::query_as(
         "SELECT id, organization_id, kind, payload, attempts, max_attempts, created_at
          FROM claim_jobs($1, $2)",
     )
     .bind(i32::try_from(limit).unwrap_or(i32::MAX))
     .bind(LEASE_SECS)
     .fetch_all(&state.db)
-    .await?;
-    let n = jobs.len();
-    futures::future::join_all(jobs.into_iter().map(|job| async move {
-        let id = job.id;
-        let result = match job.kind.as_str() {
-            score_job::KIND => score_job::process(state, &job).await,
-            conversation::reply_job::KIND => conversation::reply_job::process(state, &job).await,
-            conversation::summary_job::KIND => conversation::summary_job::process(state, &job).await,
-            other => Err(anyhow::anyhow!("unknown job kind {other}")),
-        };
-        if let Err(err) = result {
-            // The lease expires and the job is claimed again.
-            tracing::error!(job = %id, error = ?err, "job processing failed");
+    .await
+}
+
+async fn handle(state: &AppState, job: &ClaimedJob) -> anyhow::Result<()> {
+    match job.kind.as_str() {
+        score_job::KIND => score_job::process(state, job).await,
+        conversation::reply_job::KIND => conversation::reply_job::process(state, job).await,
+        conversation::summary_job::KIND => conversation::summary_job::process(state, job).await,
+        other => Err(anyhow::anyhow!("unknown job kind {other}")),
+    }
+}
+
+/// Extends the lease of this claim; `false` when the job is no longer ours.
+pub async fn renew_lease(state: &AppState, job: &ClaimedJob) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar("SELECT extend_job_lease($1, $2, $3)")
+        .bind(job.id)
+        .bind(job.attempts)
+        .bind(LEASE_SECS)
+        .fetch_one(&state.db)
+        .await
+}
+
+/// Processes one claimed job, renewing its lease while the handler runs.
+async fn process(state: &AppState, job: ClaimedJob) {
+    let work = handle(state, &job);
+    tokio::pin!(work);
+    let mut renew = tokio::time::interval_at(tokio::time::Instant::now() + RENEW_EVERY, RENEW_EVERY);
+    let result = loop {
+        tokio::select! {
+            result = &mut work => break result,
+            _ = renew.tick() => match renew_lease(state, &job).await {
+                Ok(true) => {}
+                Ok(false) => tracing::warn!(job = %job.id, "lease lost; another runner may repeat this job"),
+                Err(err) => tracing::warn!(job = %job.id, error = %err, "lease renewal failed"),
+            },
         }
-    }))
-    .await;
+    };
+    if let Err(err) = result {
+        // The lease expires and the job is claimed again.
+        tracing::error!(job = %job.id, error = ?err, "job processing failed");
+    }
+}
+
+/// Claims up to `limit` due jobs and processes them concurrently; returns how many were claimed.
+/// Deterministic single pass for tests and tools; the service uses [`spawn`].
+pub async fn run_once(state: &AppState, limit: i64) -> anyhow::Result<usize> {
+    let jobs = claim(state, usize::try_from(limit).unwrap_or(0)).await?;
+    let n = jobs.len();
+    futures::future::join_all(jobs.into_iter().map(|job| process(state, job))).await;
     Ok(n)
 }
 
-/// Background loop: process batches of up to `concurrency` jobs, sleeping when idle until a
-/// submission wakes it (`state.jobs_wake`) or a second passes.
-pub fn spawn(state: AppState, concurrency: usize) -> JoinHandle<()> {
-    tokio::spawn(async move {
+/// Handle of the background runner.
+pub struct Runner {
+    stop: tokio::sync::watch::Sender<Option<Duration>>,
+    handle: JoinHandle<()>,
+}
+
+impl Runner {
+    /// Stops claiming, waits up to `grace` for in-flight jobs, then abandons the rest (their
+    /// leases expire and another runner picks them up).
+    pub async fn shutdown(self, grace: Duration) {
+        let _ = self.stop.send(Some(grace));
+        let _ = self.handle.await;
+    }
+
+    /// Stops at once without waiting (tests).
+    pub fn abort(&self) {
+        self.handle.abort();
+    }
+}
+
+/// Background runner: keeps up to `concurrency` jobs in flight. Whenever a slot is free it
+/// claims the next due jobs at once (a slow job never holds back the others); when idle it
+/// sleeps until a submission wakes it (`state.jobs_wake`) or a second passes.
+pub fn spawn(state: AppState, concurrency: usize) -> Runner {
+    let concurrency = concurrency.max(1);
+    let (stop, mut stopped) = tokio::sync::watch::channel(None::<Duration>);
+    let handle = tokio::spawn(async move {
         tracing::info!(concurrency, "job runner started");
+        let mut tasks = tokio::task::JoinSet::new();
         loop {
-            match run_once(&state, concurrency.max(1) as i64).await {
-                Ok(0) => {
-                    tokio::select! {
-                        () = state.jobs_wake.notified() => {}
-                        () = tokio::time::sleep(IDLE_POLL) => {}
+            while tasks.try_join_next().is_some() {}
+            if stopped.borrow().is_some() {
+                break;
+            }
+            let free = concurrency - tasks.len();
+            let claimed = if free == 0 {
+                Vec::new()
+            } else {
+                match claim(&state, free).await {
+                    Ok(jobs) => jobs,
+                    Err(err) => {
+                        tracing::warn!(error = %err, "job claim failed");
+                        tokio::select! {
+                            _ = stopped.changed() => {}
+                            () = tokio::time::sleep(IDLE_POLL) => {}
+                        }
+                        continue;
                     }
                 }
-                Ok(_) => {}
-                Err(err) => {
-                    tracing::warn!(error = %err, "job claim failed");
-                    tokio::time::sleep(IDLE_POLL).await;
+            };
+            if !claimed.is_empty() {
+                for job in claimed {
+                    let state = state.clone();
+                    tasks.spawn(async move { process(&state, job).await });
                 }
+                continue;
+            }
+            // Full or idle: wait for a finished job, a submission, the poll interval or stop.
+            tokio::select! {
+                Some(_) = tasks.join_next(), if !tasks.is_empty() => {}
+                () = state.jobs_wake.notified(), if free > 0 => {}
+                () = tokio::time::sleep(IDLE_POLL), if free > 0 => {}
+                _ = stopped.changed() => {}
             }
         }
-    })
+        let grace = stopped.borrow().unwrap_or_default();
+        if tokio::time::timeout(grace, async { while tasks.join_next().await.is_some() {} })
+            .await
+            .is_err()
+        {
+            tracing::warn!(left = tasks.len(), "shutdown grace elapsed; abandoning jobs");
+            tasks.abort_all();
+        }
+        tracing::info!("job runner stopped");
+    });
+    Runner { stop, handle }
 }
 
 pub async fn complete(tx: &mut Tx, id: Uuid) -> Result<(), sqlx::Error> {
