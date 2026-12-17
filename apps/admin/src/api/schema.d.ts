@@ -131,10 +131,10 @@ export interface paths {
             cookie?: never;
         };
         /** List organizations (platform admin). */
-        get: operations["list"];
+        get: operations["list_organizations"];
         put?: never;
         /** Create an organization (platform admin). */
-        post: operations["create"];
+        post: operations["create_organization"];
         delete?: never;
         options?: never;
         head?: never;
@@ -155,7 +155,7 @@ export interface paths {
         options?: never;
         head?: never;
         /** Rename an organization or change its slug (platform admin). */
-        patch: operations["update"];
+        patch: operations["update_organization"];
         trace?: never;
     };
     "/v1/organizations/{id}/admins": {
@@ -168,7 +168,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** Create an administrator for an organization (platform admin). */
-        post: operations["create_admin"];
+        post: operations["create_org_admin"];
         delete?: never;
         options?: never;
         head?: never;
@@ -183,10 +183,10 @@ export interface paths {
             cookie?: never;
         };
         /** List talents of the caller's organization (newest first; includes deactivated). */
-        get: operations["list"];
+        get: operations["list_talents"];
         put?: never;
         /** Create a talent in the caller's organization. */
-        post: operations["create"];
+        post: operations["create_talent"];
         delete?: never;
         options?: never;
         head?: never;
@@ -203,7 +203,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** Import talents from an `.xlsx` or `.csv` file (multipart field `file`, max 5 MB, 1000 rows). */
-        post: operations["import"];
+        post: operations["import_talents"];
         delete?: never;
         options?: never;
         head?: never;
@@ -218,7 +218,7 @@ export interface paths {
             cookie?: never;
         };
         /** Download the import template (.xlsx). */
-        get: operations["template"];
+        get: operations["download_talent_import_template"];
         put?: never;
         post?: never;
         delete?: never;
@@ -235,14 +235,14 @@ export interface paths {
             cookie?: never;
         };
         /** One talent of the caller's organization. */
-        get: operations["detail"];
+        get: operations["get_talent"];
         put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
         /** Update a talent's name or email. */
-        patch: operations["update"];
+        patch: operations["update_talent"];
         trace?: never;
     };
     "/v1/talents/{id}/activate": {
@@ -255,7 +255,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** Re-activate a talent. */
-        post: operations["activate"];
+        post: operations["activate_talent"];
         delete?: never;
         options?: never;
         head?: never;
@@ -272,7 +272,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** Deactivate a talent (blocks login and ends their sessions in this organization). */
-        post: operations["deactivate"];
+        post: operations["deactivate_talent"];
         delete?: never;
         options?: never;
         head?: never;
@@ -679,7 +679,7 @@ export interface operations {
             };
         };
     };
-    list: {
+    list_organizations: {
         parameters: {
             query?: {
                 /** @description Id of the last item of the previous page. */
@@ -713,7 +713,7 @@ export interface operations {
             };
         };
     };
-    create: {
+    create_organization: {
         parameters: {
             query?: never;
             header?: never;
@@ -752,7 +752,7 @@ export interface operations {
             };
         };
     };
-    update: {
+    update_organization: {
         parameters: {
             query?: never;
             header?: never;
@@ -785,7 +785,7 @@ export interface operations {
             };
         };
     };
-    create_admin: {
+    create_org_admin: {
         parameters: {
             query?: never;
             header?: never;
@@ -826,7 +826,7 @@ export interface operations {
             };
         };
     };
-    list: {
+    list_talents: {
         parameters: {
             query?: {
                 /** @description Id of the last item of the previous page. */
@@ -860,7 +860,7 @@ export interface operations {
             };
         };
     };
-    create: {
+    create_talent: {
         parameters: {
             query?: never;
             header?: never;
@@ -899,7 +899,7 @@ export interface operations {
             };
         };
     };
-    import: {
+    import_talents: {
         parameters: {
             query?: never;
             header?: never;
@@ -939,7 +939,7 @@ export interface operations {
             };
         };
     };
-    template: {
+    download_talent_import_template: {
         parameters: {
             query?: never;
             header?: never;
@@ -958,7 +958,7 @@ export interface operations {
             };
         };
     };
-    detail: {
+    get_talent: {
         parameters: {
             query?: never;
             header?: never;
@@ -987,7 +987,7 @@ export interface operations {
             };
         };
     };
-    update: {
+    update_talent: {
         parameters: {
             query?: never;
             header?: never;
@@ -1028,7 +1028,7 @@ export interface operations {
             };
         };
     };
-    activate: {
+    activate_talent: {
         parameters: {
             query?: never;
             header?: never;
@@ -1055,7 +1055,7 @@ export interface operations {
             };
         };
     };
-    deactivate: {
+    deactivate_talent: {
         parameters: {
             query?: never;
             header?: never;
