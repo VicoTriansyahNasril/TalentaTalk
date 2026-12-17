@@ -8,6 +8,7 @@ import 'package:talentatalk_mobile/features/practice/presentation/category_items
 import 'package:talentatalk_mobile/features/practice/presentation/practice_home_page.dart';
 import 'package:talentatalk_mobile/features/practice/presentation/practice_item_page.dart';
 
+import '../../support/devices.dart';
 import '../../support/fakes.dart';
 import 'support.dart';
 
@@ -20,34 +21,12 @@ const item = PracticeItem(
   meaning: 'berpikir',
 );
 
-/// Device presets: logical size and safe-area padding (notch/Dynamic Island + home indicator).
-const smallPhone = (Size(320, 568), EdgeInsets.zero);
-const notchedPhone = (Size(390, 844), EdgeInsets.only(top: 59, bottom: 34));
-const tabletPortrait = (Size(768, 1024), EdgeInsets.only(top: 24, bottom: 20));
-const tabletLandscape = (Size(1024, 768), EdgeInsets.only(left: 44, right: 44, bottom: 21));
-
-Future<void> useDevice(WidgetTester tester, (Size, EdgeInsets) device) async {
-  final (size, padding) = device;
-  tester.view
-    ..devicePixelRatio = 1
-    ..physicalSize = size
-    ..padding = FakeViewPadding(left: padding.left, top: padding.top, right: padding.right, bottom: padding.bottom)
-    ..viewPadding = FakeViewPadding(left: padding.left, top: padding.top, right: padding.right, bottom: padding.bottom);
-  addTearDown(tester.view.reset);
-}
-
 Widget harness(Widget child, {double textScale = 1, PracticeRepository? repository}) => MultiRepositoryProvider(
   providers: [
     RepositoryProvider.value(value: repository ?? PracticeRepository(dioWith(RouteAdapter({})))),
     RepositoryProvider<RecorderFactory>.value(value: FakeRecorder.new),
   ],
-  child: MaterialApp(
-    builder: (context, child) => MediaQuery(
-      data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)),
-      child: child!,
-    ),
-    home: child,
-  ),
+  child: MaterialApp(builder: textScaleBuilder(textScale), home: child),
 );
 
 AttemptCubit scoredCubit() => AttemptCubit(
@@ -149,13 +128,8 @@ void main() {
   });
 
   group('responsive and safe area', () {
-    for (final (name, device) in [
-      ('small phone', smallPhone),
-      ('notched phone', notchedPhone),
-      ('tablet portrait', tabletPortrait),
-      ('tablet landscape', tabletLandscape),
-    ]) {
-      for (final scale in [1.0, 1.3, 2.0]) {
+    for (final MapEntry(key: name, value: device) in devices.entries) {
+      for (final scale in textScales) {
         testWidgets('$name at text scale $scale: no overflow, button clear of system UI', (tester) async {
           await useDevice(tester, device);
           await pumpScored(tester, textScale: scale);
