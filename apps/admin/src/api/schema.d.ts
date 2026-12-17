@@ -38,6 +38,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/analytics/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Dashboard numbers for the caller's organization (org admins only). */
+        get: operations["get_analytics_overview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/login": {
         parameters: {
             query?: never;
@@ -594,6 +611,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The caller's practice attempts, exams, pre-tests, conversations and interviews, newest first. */
+        get: operations["list_my_history"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/password": {
         parameters: {
             query?: never;
@@ -604,6 +638,23 @@ export interface paths {
         get?: never;
         /** Change the signed-in user's password; signs out every session. */
         put: operations["change_password"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The caller's own statistics in the current organization. */
+        get: operations["get_my_progress"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -924,6 +975,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/talents/{id}/conversations/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One conversation or interview of a talent with transcript and report (org admins). */
+        get: operations["get_talent_conversation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/talents/{id}/deactivate": {
         parameters: {
             query?: never;
@@ -935,6 +1003,57 @@ export interface paths {
         put?: never;
         /** Deactivate a talent (blocks login and ends their sessions in this organization). */
         post: operations["deactivate_talent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/talents/{id}/exam-sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One exam or pre-test of a talent with answers and result (org admins). */
+        get: operations["get_talent_exam_session"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/talents/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** History of one talent (org admins). */
+        get: operations["list_talent_history"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/talents/{id}/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Statistics of one talent (org admins). */
+        get: operations["get_talent_progress"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -962,6 +1081,47 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        ActiveLearner: {
+            /** Format: int64 */
+            activities: number;
+            /** Format: date-time */
+            last_active_at: string;
+            name: string;
+            /** Format: uuid */
+            talent_id: string;
+        };
+        ActivityStats: {
+            /**
+             * Format: int64
+             * @description Days with at least one activity in the last 30 days (today included).
+             */
+            active_days_30: number;
+            /** @description The last 14 days, oldest first, in Asia/Jakarta time. */
+            daily: components["schemas"]["DailyCount"][];
+            /** Format: date-time */
+            last_active_at?: string | null;
+            /**
+             * Format: int64
+             * @description Consecutive active days ending today (or yesterday, when today has nothing yet).
+             */
+            streak_days: number;
+        };
+        AnalyticsOverview: {
+            /**
+             * Format: int64
+             * @description Talents with any activity in the last 7 days.
+             */
+            active_learners_7d: number;
+            /** @description The last 14 days, oldest first (Asia/Jakarta). */
+            activity: components["schemas"]["DailyActivity"][];
+            /** @description Newest first. */
+            recent: components["schemas"]["RecentActivity"][];
+            /** @description Most activities in the last 30 days. */
+            top_active: components["schemas"]["ActiveLearner"][];
+            /** @description Highest average practice score in the last 30 days (at least 3 scored attempts). */
+            top_scoring: components["schemas"]["ScoringLearner"][];
+            totals: components["schemas"]["Totals"];
+        };
         AnswerForm: {
             /**
              * Format: binary
@@ -1034,6 +1194,18 @@ export interface components {
             report?: components["schemas"]["SessionReport"] | null;
             /** @description Ordered by `seq`. */
             turns: components["schemas"]["ConversationTurn"][];
+        };
+        /** @description Completed conversations and interviews. */
+        ConversationStats: {
+            /**
+             * Format: float
+             * @description Average of the sessions' speaking speed (words per minute; spoken sessions only).
+             */
+            average_wpm?: number | null;
+            /** Format: int64 */
+            conversations: number;
+            /** Format: int64 */
+            interviews: number;
         };
         /** @enum {string} */
         ConversationStatus: "active" | "summarizing" | "completed";
@@ -1164,6 +1336,25 @@ export interface components {
             /** @description Initial password (8–128 characters). */
             password: string;
         };
+        DailyActivity: {
+            /** Format: int64 */
+            conversations: number;
+            /** Format: date */
+            date: string;
+            /** Format: int64 */
+            exams: number;
+            /** Format: int64 */
+            practice: number;
+        };
+        DailyCount: {
+            /**
+             * Format: int64
+             * @description Practice attempts + exams started + conversations started.
+             */
+            count: number;
+            /** Format: date */
+            date: string;
+        };
         /** @enum {string} */
         Difficulty: "easy" | "medium" | "hard";
         /** @description One sentence of the session with its newest recording. */
@@ -1265,6 +1456,17 @@ export interface components {
             /** @description Ordered by `position`. */
             items: components["schemas"]["ExamItem"][];
         };
+        /** @description Completed exams (placement pre-tests excluded). */
+        ExamStats: {
+            /** Format: float */
+            average_score?: number | null;
+            /** Format: float */
+            best_score?: number | null;
+            /** Format: int64 */
+            completed: number;
+            /** Format: float */
+            latest_score?: number | null;
+        };
         /** @description One invalid input field. */
         FieldError: {
             field: string;
@@ -1280,6 +1482,37 @@ export interface components {
             status: string;
             version: string;
         };
+        /**
+         * @description One row of the history. Open the details with the kind's own endpoint and `id`
+         *     (attempt, exam session, conversation session).
+         */
+        HistoryItem: {
+            /** Format: date-time */
+            at: string;
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["HistoryKind"];
+            level?: components["schemas"]["TopicLevel"] | null;
+            /**
+             * Format: float
+             * @description 0–100 (practice and exams).
+             */
+            score?: number | null;
+            /**
+             * @description Status of the underlying row: attempts `queued|processing|done|failed`, exams
+             *     `in_progress|scoring|completed`, conversations `active|summarizing|completed`.
+             */
+            status: string;
+            /** @description Practised text, exam set title or conversation topic. */
+            title: string;
+            /**
+             * Format: float
+             * @description Words per minute (conversations with spoken turns).
+             */
+            wpm?: number | null;
+        };
+        /** @enum {string} */
+        HistoryKind: "practice" | "exam" | "placement" | "conversation" | "interview";
         /** @description 422 body of a rejected import. */
         ImportReport: {
             errors: components["schemas"]["RowError"][];
@@ -1468,6 +1701,35 @@ export interface components {
             /** Format: uuid */
             next_cursor?: string | null;
         };
+        Page_HistoryItem: {
+            items: {
+                /** Format: date-time */
+                at: string;
+                /** Format: uuid */
+                id: string;
+                kind: components["schemas"]["HistoryKind"];
+                level?: components["schemas"]["TopicLevel"] | null;
+                /**
+                 * Format: float
+                 * @description 0–100 (practice and exams).
+                 */
+                score?: number | null;
+                /**
+                 * @description Status of the underlying row: attempts `queued|processing|done|failed`, exams
+                 *     `in_progress|scoring|completed`, conversations `active|summarizing|completed`.
+                 */
+                status: string;
+                /** @description Practised text, exam set title or conversation topic. */
+                title: string;
+                /**
+                 * Format: float
+                 * @description Words per minute (conversations with spoken turns).
+                 */
+                wpm?: number | null;
+            }[];
+            /** Format: uuid */
+            next_cursor?: string | null;
+        };
         Page_Organization: {
             items: {
                 /** Format: date-time */
@@ -1527,6 +1789,12 @@ export interface components {
          * @enum {string}
          */
         PhonemeStatus: "correct" | "substituted" | "missing" | "extra";
+        PlacementSnapshot: {
+            level?: components["schemas"]["TopicLevel"] | null;
+            /** Format: float */
+            score?: number | null;
+            status: components["schemas"]["PlacementState"];
+        };
         /** @enum {string} */
         PlacementState: "none" | "completed" | "skipped";
         PlacementStatus: {
@@ -1549,6 +1817,21 @@ export interface components {
             /** Format: date-time */
             taken_at?: string | null;
         };
+        /** @description Free practice (exam answers are counted in [`ExamStats`]). */
+        PracticeStats: {
+            /**
+             * Format: float
+             * @description Average score of scored attempts (0–100, one decimal).
+             */
+            average_score?: number | null;
+            /** Format: float */
+            best_score?: number | null;
+            /**
+             * Format: int64
+             * @description Attempts with a score.
+             */
+            scored: number;
+        };
         /** @description RFC 9457 problem details. */
         Problem: {
             detail?: string | null;
@@ -1558,6 +1841,13 @@ export interface components {
             status: number;
             title: string;
             type: string;
+        };
+        ProgressStats: {
+            activity: components["schemas"]["ActivityStats"];
+            conversations: components["schemas"]["ConversationStats"];
+            exams: components["schemas"]["ExamStats"];
+            placement: components["schemas"]["PlacementSnapshot"];
+            practice: components["schemas"]["PracticeStats"];
         };
         PronunciationItem: {
             /** @description Phoneme category (e.g. "æ") or contrast pair (e.g. "i-ɪ"). */
@@ -1637,6 +1927,23 @@ export interface components {
             /** @enum {string} */
             type: "conversation.completed";
         };
+        RecentActivity: {
+            /** Format: date-time */
+            at: string;
+            /**
+             * Format: uuid
+             * @description Attempt, exam session or conversation session id.
+             */
+            id: string;
+            kind: components["schemas"]["HistoryKind"];
+            /** Format: float */
+            score?: number | null;
+            status: string;
+            /** Format: uuid */
+            talent_id: string;
+            talent_name: string;
+            title: string;
+        };
         RefreshRequest: {
             /** @description Required for mobile clients; web clients use the `tt_refresh` cookie. */
             refresh_token?: string | null;
@@ -1662,6 +1969,18 @@ export interface components {
          * @enum {string}
          */
         Scope: "global" | "organization";
+        ScoringLearner: {
+            /**
+             * Format: float
+             * @description One decimal.
+             */
+            average_score: number;
+            name: string;
+            /** Format: int64 */
+            scored_attempts: number;
+            /** Format: uuid */
+            talent_id: string;
+        };
         /** @description LLM feedback on the whole session. */
         SessionFeedback: {
             comment: string;
@@ -1755,6 +2074,23 @@ export interface components {
         };
         /** @enum {string} */
         TopicLevel: "beginner" | "intermediate" | "advanced";
+        Totals: {
+            /** Format: int64 */
+            active_talents: number;
+            /** Format: int64 */
+            conversation_topics: number;
+            /** Format: int64 */
+            exam_sets: number;
+            /** Format: int64 */
+            interview_questions: number;
+            /**
+             * Format: int64
+             * @description Materials the organization can use: own and global (exam sets and questions: active only).
+             */
+            pronunciation_items: number;
+            /** Format: int64 */
+            talents: number;
+        };
         /**
          * @description Why a user turn failed: unreadable audio, nothing spoken, AI down too long, repeated errors.
          * @enum {string}
@@ -1886,6 +2222,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Readiness"];
+                };
+            };
+        };
+    };
+    get_analytics_overview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticsOverview"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -3328,6 +3691,39 @@ export interface operations {
             };
         };
     };
+    list_my_history: {
+        parameters: {
+            query?: {
+                kind?: components["schemas"]["HistoryKind"];
+                /** @description Id of the last item of the previous page. */
+                cursor?: string;
+                /** @description 1–100, default 20. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_HistoryItem"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     change_password: {
         parameters: {
             query?: never;
@@ -3348,6 +3744,33 @@ export interface operations {
                 content?: never;
             };
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_my_progress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProgressStats"];
+                };
+            };
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4239,6 +4662,44 @@ export interface operations {
             };
         };
     };
+    get_talent_conversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationSession"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     deactivate_talent: {
         parameters: {
             query?: never;
@@ -4255,6 +4716,124 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_talent_exam_session: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamSession"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_talent_history: {
+        parameters: {
+            query?: {
+                kind?: components["schemas"]["HistoryKind"];
+                /** @description Id of the last item of the previous page. */
+                cursor?: string;
+                /** @description 1–100, default 20. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_HistoryItem"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_talent_progress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProgressStats"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
             };
             404: {
                 headers: {

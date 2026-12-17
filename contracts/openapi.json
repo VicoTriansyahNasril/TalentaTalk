@@ -58,6 +58,40 @@
         }
       }
     },
+    "/v1/analytics/overview": {
+      "get": {
+        "tags": [
+          "progress"
+        ],
+        "summary": "Dashboard numbers for the caller's organization (org admins only).",
+        "operationId": "get_analytics_overview",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalyticsOverview"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/v1/auth/login": {
       "post": {
         "tags": [
@@ -2274,6 +2308,70 @@
         ]
       }
     },
+    "/v1/me/history": {
+      "get": {
+        "tags": [
+          "progress"
+        ],
+        "summary": "The caller's practice attempts, exams, pre-tests, conversations and interviews, newest first.",
+        "operationId": "list_my_history",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/HistoryKind"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "Id of the last item of the previous page.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "1–100, default 20.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_HistoryItem"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/v1/me/password": {
       "put": {
         "tags": [
@@ -2294,6 +2392,40 @@
         "responses": {
           "204": {},
           "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/me/progress": {
+      "get": {
+        "tags": [
+          "progress"
+        ],
+        "summary": "The caller's own statistics in the current organization.",
+        "operationId": "get_my_progress",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgressStats"
+                }
+              }
+            }
+          },
+          "403": {
             "content": {
               "application/json": {
                 "schema": {
@@ -3628,6 +3760,69 @@
         ]
       }
     },
+    "/v1/talents/{id}/conversations/{session_id}": {
+      "get": {
+        "tags": [
+          "progress"
+        ],
+        "summary": "One conversation or interview of a talent with transcript and report (org admins).",
+        "operationId": "get_talent_conversation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationSession"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/v1/talents/{id}/deactivate": {
       "post": {
         "tags": [
@@ -3648,6 +3843,205 @@
         ],
         "responses": {
           "204": {},
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/talents/{id}/exam-sessions/{session_id}": {
+      "get": {
+        "tags": [
+          "progress"
+        ],
+        "summary": "One exam or pre-test of a talent with answers and result (org admins).",
+        "operationId": "get_talent_exam_session",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExamSession"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/talents/{id}/history": {
+      "get": {
+        "tags": [
+          "progress"
+        ],
+        "summary": "History of one talent (org admins).",
+        "operationId": "list_talent_history",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/HistoryKind"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "Id of the last item of the previous page.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "1–100, default 20.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_HistoryItem"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/talents/{id}/progress": {
+      "get": {
+        "tags": [
+          "progress"
+        ],
+        "summary": "Statistics of one talent (org admins).",
+        "operationId": "get_talent_progress",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgressStats"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "404": {
             "content": {
               "application/json": {
@@ -3696,6 +4090,115 @@
   },
   "components": {
     "schemas": {
+      "ActiveLearner": {
+        "type": "object",
+        "required": [
+          "talent_id",
+          "name",
+          "activities",
+          "last_active_at"
+        ],
+        "properties": {
+          "activities": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "last_active_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "name": {
+            "type": "string"
+          },
+          "talent_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "ActivityStats": {
+        "type": "object",
+        "required": [
+          "active_days_30",
+          "streak_days",
+          "daily"
+        ],
+        "properties": {
+          "active_days_30": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Days with at least one activity in the last 30 days (today included)."
+          },
+          "daily": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DailyCount"
+            },
+            "description": "The last 14 days, oldest first, in Asia/Jakarta time."
+          },
+          "last_active_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "streak_days": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Consecutive active days ending today (or yesterday, when today has nothing yet)."
+          }
+        }
+      },
+      "AnalyticsOverview": {
+        "type": "object",
+        "required": [
+          "totals",
+          "active_learners_7d",
+          "activity",
+          "recent",
+          "top_active",
+          "top_scoring"
+        ],
+        "properties": {
+          "active_learners_7d": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Talents with any activity in the last 7 days."
+          },
+          "activity": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DailyActivity"
+            },
+            "description": "The last 14 days, oldest first (Asia/Jakarta)."
+          },
+          "recent": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecentActivity"
+            },
+            "description": "Newest first."
+          },
+          "top_active": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActiveLearner"
+            },
+            "description": "Most activities in the last 30 days."
+          },
+          "top_scoring": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScoringLearner"
+            },
+            "description": "Highest average practice score in the last 30 days (at least 3 scored attempts)."
+          },
+          "totals": {
+            "$ref": "#/components/schemas/Totals"
+          }
+        }
+      },
       "AnswerForm": {
         "type": "object",
         "required": [
@@ -3934,6 +4437,32 @@
             }
           }
         ]
+      },
+      "ConversationStats": {
+        "type": "object",
+        "description": "Completed conversations and interviews.",
+        "required": [
+          "conversations",
+          "interviews"
+        ],
+        "properties": {
+          "average_wpm": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float",
+            "description": "Average of the sessions' speaking speed (words per minute; spoken sessions only)."
+          },
+          "conversations": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "interviews": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
       },
       "ConversationStatus": {
         "type": "string",
@@ -4350,6 +4879,51 @@
           }
         }
       },
+      "DailyActivity": {
+        "type": "object",
+        "required": [
+          "date",
+          "practice",
+          "exams",
+          "conversations"
+        ],
+        "properties": {
+          "conversations": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "exams": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "practice": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "DailyCount": {
+        "type": "object",
+        "required": [
+          "date",
+          "count"
+        ],
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Practice attempts + exams started + conversations started."
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
       "Difficulty": {
         "type": "string",
         "enum": [
@@ -4656,6 +5230,40 @@
           }
         ]
       },
+      "ExamStats": {
+        "type": "object",
+        "description": "Completed exams (placement pre-tests excluded).",
+        "required": [
+          "completed"
+        ],
+        "properties": {
+          "average_score": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float"
+          },
+          "best_score": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float"
+          },
+          "completed": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "latest_score": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float"
+          }
+        }
+      },
       "FieldError": {
         "type": "object",
         "description": "One invalid input field.",
@@ -4706,6 +5314,75 @@
             "type": "string"
           }
         }
+      },
+      "HistoryItem": {
+        "type": "object",
+        "description": "One row of the history. Open the details with the kind's own endpoint and `id`\n(attempt, exam session, conversation session).",
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "status",
+          "at"
+        ],
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/HistoryKind"
+          },
+          "level": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TopicLevel",
+                "description": "Placement result or conversation level."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "score": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float",
+            "description": "0–100 (practice and exams)."
+          },
+          "status": {
+            "type": "string",
+            "description": "Status of the underlying row: attempts `queued|processing|done|failed`, exams\n`in_progress|scoring|completed`, conversations `active|summarizing|completed`."
+          },
+          "title": {
+            "type": "string",
+            "description": "Practised text, exam set title or conversation topic."
+          },
+          "wpm": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float",
+            "description": "Words per minute (conversations with spoken turns)."
+          }
+        }
+      },
+      "HistoryKind": {
+        "type": "string",
+        "enum": [
+          "practice",
+          "exam",
+          "placement",
+          "conversation",
+          "interview"
+        ]
       },
       "ImportReport": {
         "type": "object",
@@ -5303,6 +5980,83 @@
           }
         }
       },
+      "Page_HistoryItem": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "One row of the history. Open the details with the kind's own endpoint and `id`\n(attempt, exam session, conversation session).",
+              "required": [
+                "id",
+                "kind",
+                "title",
+                "status",
+                "at"
+              ],
+              "properties": {
+                "at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "kind": {
+                  "$ref": "#/components/schemas/HistoryKind"
+                },
+                "level": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/TopicLevel",
+                      "description": "Placement result or conversation level."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "score": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "format": "float",
+                  "description": "0–100 (practice and exams)."
+                },
+                "status": {
+                  "type": "string",
+                  "description": "Status of the underlying row: attempts `queued|processing|done|failed`, exams\n`in_progress|scoring|completed`, conversations `active|summarizing|completed`."
+                },
+                "title": {
+                  "type": "string",
+                  "description": "Practised text, exam set title or conversation topic."
+                },
+                "wpm": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "format": "float",
+                  "description": "Words per minute (conversations with spoken turns)."
+                }
+              }
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
       "Page_Organization": {
         "type": "object",
         "required": [
@@ -5505,6 +6259,35 @@
           "extra"
         ]
       },
+      "PlacementSnapshot": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "level": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TopicLevel",
+                "description": "Current starting level (`beginner` after a skip)."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "score": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PlacementState"
+          }
+        }
+      },
       "PlacementState": {
         "type": "string",
         "enum": [
@@ -5570,6 +6353,35 @@
           }
         }
       },
+      "PracticeStats": {
+        "type": "object",
+        "description": "Free practice (exam answers are counted in [`ExamStats`]).",
+        "required": [
+          "scored"
+        ],
+        "properties": {
+          "average_score": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float",
+            "description": "Average score of scored attempts (0–100, one decimal)."
+          },
+          "best_score": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float"
+          },
+          "scored": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Attempts with a score."
+          }
+        }
+      },
       "Problem": {
         "type": "object",
         "description": "RFC 9457 problem details.",
@@ -5605,6 +6417,33 @@
           },
           "type": {
             "type": "string"
+          }
+        }
+      },
+      "ProgressStats": {
+        "type": "object",
+        "required": [
+          "placement",
+          "practice",
+          "exams",
+          "conversations",
+          "activity"
+        ],
+        "properties": {
+          "activity": {
+            "$ref": "#/components/schemas/ActivityStats"
+          },
+          "conversations": {
+            "$ref": "#/components/schemas/ConversationStats"
+          },
+          "exams": {
+            "$ref": "#/components/schemas/ExamStats"
+          },
+          "placement": {
+            "$ref": "#/components/schemas/PlacementSnapshot"
+          },
+          "practice": {
+            "$ref": "#/components/schemas/PracticeStats"
           }
         }
       },
@@ -5903,6 +6742,52 @@
           }
         ]
       },
+      "RecentActivity": {
+        "type": "object",
+        "required": [
+          "id",
+          "talent_id",
+          "talent_name",
+          "kind",
+          "title",
+          "status",
+          "at"
+        ],
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Attempt, exam session or conversation session id."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/HistoryKind"
+          },
+          "score": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float"
+          },
+          "status": {
+            "type": "string"
+          },
+          "talent_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "talent_name": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
       "RefreshRequest": {
         "type": "object",
         "properties": {
@@ -5969,6 +6854,33 @@
           "global",
           "organization"
         ]
+      },
+      "ScoringLearner": {
+        "type": "object",
+        "required": [
+          "talent_id",
+          "name",
+          "average_score",
+          "scored_attempts"
+        ],
+        "properties": {
+          "average_score": {
+            "type": "number",
+            "format": "float",
+            "description": "One decimal."
+          },
+          "name": {
+            "type": "string"
+          },
+          "scored_attempts": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "talent_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
       },
       "SessionFeedback": {
         "type": "object",
@@ -6233,6 +7145,44 @@
           "intermediate",
           "advanced"
         ]
+      },
+      "Totals": {
+        "type": "object",
+        "required": [
+          "talents",
+          "active_talents",
+          "pronunciation_items",
+          "exam_sets",
+          "conversation_topics",
+          "interview_questions"
+        ],
+        "properties": {
+          "active_talents": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "conversation_topics": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "exam_sets": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "interview_questions": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "pronunciation_items": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Materials the organization can use: own and global (exam sets and questions: active only)."
+          },
+          "talents": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
       },
       "TurnError": {
         "type": "string",
@@ -6543,6 +7493,10 @@
     {
       "name": "exams",
       "description": "Ujian pengucapan dan pre-test: sesi, jawaban, hasil, riwayat"
+    },
+    {
+      "name": "progress",
+      "description": "Statistik, riwayat, dan analitik"
     }
   ]
 }
