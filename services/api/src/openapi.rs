@@ -6,7 +6,7 @@ use utoipa::{
 use crate::{
     auth::{jwt::Role, routes as auth},
     error::{FieldError, Problem},
-    materials::{self, exams, interview, pronunciation, topics},
+    materials::{self, exams, import as material_import, interview, pronunciation, topics},
     orgs,
     routes::health,
     talents,
@@ -59,6 +59,12 @@ use crate::{
         interview::update,
         interview::remove,
         interview::reorder,
+        material_import::import_pronunciation,
+        material_import::pronunciation_template,
+        material_import::import_exam_items,
+        material_import::exam_items_template,
+        material_import::import_questions,
+        material_import::questions_template,
     ),
     components(schemas(
         health::Health,
