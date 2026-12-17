@@ -544,3 +544,92 @@ async fn exam_rls_isolation() {
     assert_eq!(n, 0);
     ctx.cleanup().await;
 }
+
+async fn seed_conversation(ctx: &common::TestCtx, org: uuid::Uuid, user: uuid::Uuid) -> uuid::Uuid {
+    let session: uuid::Uuid = sqlx::query_scalar(
+        "INSERT INTO conversation_sessions (organization_id, user_id, kind, title)
+         VALUES ($1, $2, 'conversation', 'Remote work') RETURNING id",
+    )
+    .bind(org)
+    .bind(user)
+    .fetch_one(&ctx.owner)
+    .await
+    .unwrap();
+    let turn: uuid::Uuid = sqlx::query_scalar(
+        "INSERT INTO conversation_turns (session_id, organization_id, user_id, seq, role, input, status, text)
+         VALUES ($1, $2, $3, 1, 'user', 'audio', 'queued', '') RETURNING id",
+    )
+    .bind(session)
+    .bind(org)
+    .bind(user)
+    .fetch_one(&ctx.owner)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO conversation_audio (turn_id, organization_id, user_id, mime_type, data)
+         VALUES ($1, $2, $3, 'audio/wav', '\\x00'::bytea)",
+    )
+    .bind(turn)
+    .bind(org)
+    .bind(user)
+    .execute(&ctx.owner)
+    .await
+    .unwrap();
+    session
+}
+
+#[tokio::test]
+async fn conversation_rls_isolation() {
+    let Some(ctx) = common::setup().await else { return };
+    let a = ctx.create_org("Org A").await;
+    let b = ctx.create_org("Org B").await;
+    let t1 = ctx
+        .create_user("t1@a.test", "password-1", Some((a, "talent")), false)
+        .await;
+    let t2 = ctx
+        .create_user("t2@a.test", "password-2", Some((a, "talent")), false)
+        .await;
+    let t3 = ctx
+        .create_user("t3@b.test", "password-3", Some((b, "talent")), false)
+        .await;
+    seed_conversation(&ctx, a, t1).await;
+    let other = seed_conversation(&ctx, a, t2).await;
+    seed_conversation(&ctx, b, t3).await;
+
+    let mut tx = as_user(&ctx, a, t1).await;
+    for table in ["conversation_sessions", "conversation_turns", "conversation_audio"] {
+        let n: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT count(*) FROM {table}")))
+            .fetch_one(&mut *tx)
+            .await
+            .unwrap();
+        assert_eq!(n, 1, "{table} visible rows for t1");
+    }
+    let updated = sqlx::query("UPDATE conversation_sessions SET title = 'x' WHERE id = $1")
+        .bind(other)
+        .execute(&mut *tx)
+        .await
+        .unwrap()
+        .rows_affected();
+    assert_eq!(updated, 0);
+    for (org, user) in [(a, t2), (b, t1)] {
+        let mut sp = tx.begin().await.unwrap();
+        let err = sqlx::query(
+            "INSERT INTO conversation_sessions (organization_id, user_id, kind, title)
+             VALUES ($1, $2, 'interview', 'x')",
+        )
+        .bind(org)
+        .bind(user)
+        .execute(&mut *sp)
+        .await
+        .unwrap_err();
+        assert!(err.to_string().contains("row-level security"), "{err}");
+        sp.rollback().await.unwrap();
+    }
+    tx.rollback().await.unwrap();
+    let n: i64 = sqlx::query_scalar("SELECT count(*) FROM conversation_turns")
+        .fetch_one(&ctx.app)
+        .await
+        .unwrap();
+    assert_eq!(n, 0);
+    ctx.cleanup().await;
+}
