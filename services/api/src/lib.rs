@@ -13,6 +13,7 @@ pub mod openapi;
 pub mod orgs;
 pub mod pagination;
 pub mod practice;
+pub mod realtime;
 pub mod routes;
 pub mod scoring;
 pub mod sheet;
@@ -58,7 +59,8 @@ pub fn router(state: AppState, config: &Config) -> Router {
         .merge(materials::router())
         .merge(catalog::router())
         .merge(practice::router())
-        .merge(assessment::router());
+        .merge(assessment::router())
+        .route("/ws", get(realtime::ws::upgrade));
 
     let cors = CorsLayer::new()
         .allow_origin(AllowOrigin::list(origins))

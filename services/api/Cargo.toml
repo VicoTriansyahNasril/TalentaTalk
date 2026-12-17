@@ -7,7 +7,7 @@ edition = "2024"
 anyhow = "1.0.105"
 argon2 = "0.6"
 aws-lc-rs = "1.20"
-axum = { version = "0.8.9", features = ["multipart", "macros"] }
+axum = { version = "0.8.9", features = ["multipart", "macros", "ws"] }
 axum-extra = { version = "0.12", features = ["cookie", "multipart"] }
 base64 = "0.23.1"
 calamine = "0.40"
@@ -43,4 +43,5 @@ tonic-prost-build = "0.14.11"
 
 [dev-dependencies]
 http-body-util = "0.1.5"
+tokio-tungstenite = "0.29"
 tower = { version = "0.5.3", features = ["util"] }

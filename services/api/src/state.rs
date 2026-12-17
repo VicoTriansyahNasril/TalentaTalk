@@ -23,6 +23,8 @@ pub struct AppState {
     pub scorer: Arc<dyn Scorer>,
     /// Transcription, replies and summaries (gRPC; replaced by fakes in tests).
     pub conversation_ai: Arc<dyn ConversationAi>,
+    /// Shared Redis connection for realtime events.
+    pub publisher: crate::realtime::Publisher,
     /// Wakes the job runner when a job is queued (it also polls every second).
     pub jobs_wake: Arc<Notify>,
     pub jwt: Arc<JwtKeys>,
@@ -58,6 +60,7 @@ impl AppState {
             ai,
             scorer,
             conversation_ai,
+            publisher: crate::realtime::Publisher::default(),
             jobs_wake: Arc::new(Notify::new()),
             jwt: Arc::new(jwt),
             config: Arc::new(config.clone()),

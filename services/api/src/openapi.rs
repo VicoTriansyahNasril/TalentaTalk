@@ -85,6 +85,7 @@ use crate::{
         placement::status,
         placement::start,
         placement::skip,
+        crate::realtime::ws::upgrade,
     ),
     components(schemas(
         health::Health,
@@ -138,6 +139,7 @@ use crate::{
         attempts::AttemptError,
         attempts::SubmitAttemptForm,
         scoring::PhonemeScore,
+        crate::realtime::RealtimeEvent,
         scoring::PhonemeStatus,
         assessment::ExamPurpose,
         assessment::SessionStatus,

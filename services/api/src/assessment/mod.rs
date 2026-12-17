@@ -122,14 +122,18 @@ pub async fn finalize_if_ready(tx: &mut Tx, session_id: Uuid) -> Result<bool, sq
 }
 
 /// Called by the score job after an attempt reached `done`/`failed`: finalizes the exam session
-/// the attempt answers, if any (runs in the job's RLS context for the attempt's owner).
-pub async fn finalize_for_attempt(tx: &mut Tx, attempt_id: Uuid) -> Result<(), sqlx::Error> {
+/// the attempt answers, if any (runs in the job's RLS context for the attempt's owner). Returns the
+/// sessions it completed.
+pub async fn finalize_for_attempt(tx: &mut Tx, attempt_id: Uuid) -> Result<Vec<Uuid>, sqlx::Error> {
     let sessions: Vec<Uuid> = sqlx::query_scalar("SELECT session_id FROM exam_answers WHERE attempt_id = $1")
         .bind(attempt_id)
         .fetch_all(&mut **tx)
         .await?;
+    let mut completed = Vec::new();
     for session in sessions {
-        finalize_if_ready(tx, session).await?;
+        if finalize_if_ready(tx, session).await? {
+            completed.push(session);
+        }
     }
-    Ok(())
+    Ok(completed)
 }

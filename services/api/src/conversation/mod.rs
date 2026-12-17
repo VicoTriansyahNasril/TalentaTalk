@@ -1,6 +1,7 @@
 //! Conversation practice and mock interviews (M5).
 
 pub mod ai;
+pub mod turns;
 
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;

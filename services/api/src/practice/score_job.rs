@@ -11,6 +11,7 @@ use super::{attempts::AttemptStatus, audio_store};
 use crate::{
     assessment, db,
     jobs::{self, ClaimedJob, Decision},
+    realtime::{self, Event},
     scoring::ScoreInput,
     state::AppState,
 };
@@ -68,8 +69,9 @@ pub async fn process(state: &AppState, job: &ClaimedJob) -> anyhow::Result<()> {
         })
         .await;
 
-    // 3. Store the result or the retry decision.
+    // 3. Store the result or the retry decision; announce final states after the commit.
     let mut tx = db::as_user(&state.db, payload.user_id, Some(org)).await?;
+    let mut events = Vec::new();
     match outcome {
         Ok(result) => {
             sqlx::query(
@@ -85,7 +87,14 @@ pub async fn process(state: &AppState, job: &ClaimedJob) -> anyhow::Result<()> {
             .bind(&result.model_version)
             .execute(&mut *tx)
             .await?;
-            assessment::finalize_for_attempt(&mut tx, payload.attempt_id).await?;
+            events.push(Event::AttemptUpdated {
+                attempt_id: payload.attempt_id,
+                status: AttemptStatus::Done,
+                score: Some(result.score),
+            });
+            for session_id in assessment::finalize_for_attempt(&mut tx, payload.attempt_id).await? {
+                events.push(Event::ExamSessionCompleted { session_id });
+            }
             jobs::complete(&mut tx, job.id).await?;
         }
         Err(err) => {
@@ -111,12 +120,22 @@ pub async fn process(state: &AppState, job: &ClaimedJob) -> anyhow::Result<()> {
                     .bind(code)
                     .execute(&mut *tx)
                     .await?;
-                    assessment::finalize_for_attempt(&mut tx, payload.attempt_id).await?;
+                    events.push(Event::AttemptUpdated {
+                        attempt_id: payload.attempt_id,
+                        status: AttemptStatus::Failed,
+                        score: None,
+                    });
+                    for session_id in assessment::finalize_for_attempt(&mut tx, payload.attempt_id).await? {
+                        events.push(Event::ExamSessionCompleted { session_id });
+                    }
                     jobs::fail(&mut tx, job.id, &message).await?;
                 }
             }
         }
     }
     tx.commit().await?;
+    for event in &events {
+        realtime::publish(state, payload.user_id, event).await;
+    }
     Ok(())
 }
