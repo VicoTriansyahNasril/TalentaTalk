@@ -7,7 +7,8 @@ TalentaTalk v2: AI-assisted English practice (pronunciation + conversation/inter
 organised in organizations. Rebuild of a Flutter + React + FastAPI v1. Design source of truth:
 `docs/superpowers/specs/2026-12-17-talentatalk-design.md` (Indonesian). M1 (orgs & auth) done (`docs/superpowers/plans/2026-12-17-m1-orgs-auth.md`). M2 (materials) done
 (`docs/superpowers/plans/2026-12-17-m2-materials.md`; DB-backed API tests and the E2E curl check pass).
-Next milestone: M3 (design doc §8).
+M3 (pronunciation scoring) done (`docs/superpowers/plans/2026-12-17-m3-pronunciation-scoring.md`).
+Next milestone: M4 (design doc §8).
 
 ## Architecture
 - `apps/mobile` — Flutter talent app. Feature-first: `lib/features/<feature>/{data,presentation}`,
@@ -17,7 +18,9 @@ Next milestone: M3 (design doc §8).
 - `services/api` — Rust (Axum 0.8, Tokio, SQLx/Postgres 18, tonic client). Owns ALL data, auth,
   the job queue (`jobs` table, `FOR UPDATE SKIP LOCKED`) and calls the AI service over gRPC.
 - `services/ai` — Python 3.13 gRPC server (grpc.aio). Stateless inference only:
-  Pronunciation.Score (Wav2vec2 ONNX + gruut), Speech.Transcribe (faster-whisper),
+  Pronunciation.Score (`PhonemeScorer` = pluggable `PhonemeRecognizer` + IPA tokenizer + alignment;
+  `SCORER_PROVIDER=heuristic` placeholder by default, `wav2vec2` via the optional extra),
+  Speech.Transcribe (faster-whisper),
   Conversation.Reply (LLM via `LlmProvider`: Gemini or Ollama).
 - `contracts/` — `openapi.json` (exported from utoipa; do not hand-edit) and `proto/ai/v1/*.proto`.
 - `infra/docker-compose.yml` — Postgres 18 (:55433), Redis 8 (:56380), RustFS S3 (:9200/:9201),
@@ -76,7 +79,21 @@ Next milestone: M3 (design doc §8).
   memory (callers send full history).
 - Secrets only via environment (`.env` is git-ignored). Gemini free tier is rate limited and its data
   is used by Google — not for production.
-- Audio uploads: enforce size/duration/MIME limits at the API before storing or forwarding.
+- Audio uploads: enforce size/duration/MIME limits at the API before storing or forwarding
+  (`src/audio.rs`: WAV PCM16 mono 8–48 kHz, 0.3–15 s, ≤ 1.5 MB).
+- Pronunciation attempts (M3, `src/practice/`): RLS admits only the owner
+  (`organization_id = app.org_id AND user_id = app.user_id`); queries also filter `user_id`;
+  another user's attempt is 404. Audio bytes live in `pronunciation_audio` (Postgres for now,
+  behind `practice::audio_store`). Admin read access later = an additional permissive policy.
+- Job runner (`src/jobs.rs`): claims via the SECURITY DEFINER `claim_jobs(n, lease)` (SKIP LOCKED +
+  60 s lease; expired leases are reclaimed), then works in `db::as_user` for the job's org/user.
+  At-least-once: handlers must be idempotent. `decide()` owns retry policy (AI unavailable does not
+  consume retries; fails after 30 min). The scorer is the `scoring::Scorer` trait (gRPC in prod,
+  fakes in tests via `TestCtx::with_scorer`).
+- Never download ML models in tests/CI; heavy deps (torch, transformers) stay in the `wav2vec2`
+  extra and are imported lazily in `Wav2Vec2Recognizer.load()`.
+- Flutter screens: SafeArea for notch/home indicator, max content width + two panes ≥ 700 px,
+  no overflow up to text scale 2.0 (see `test/features/practice/practice_pages_test.dart`).
 
 ## How agents should work here
 - Discovery-first: read the design doc and the relevant component before changing code.

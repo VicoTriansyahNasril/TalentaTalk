@@ -34,7 +34,9 @@
 6. **Score formula:** `100 × correct / (len(target) + extra)`, rounded to one decimal; empty target is rejected.
 7. **Heuristic provider = deterministic placeholder, not scoring.** It splits the clip into one window per target phoneme and marks a phoneme `missing` when its window is silent (RMS below a threshold), otherwise `correct`. It exists so dev, CI and the E2E smoke run without models; `model_version = "heuristic-energy-v1"` makes such results recognisable.
 8. **Real provider = `transformers` Wav2Vec2ForCTC** with `bookbot/wav2vec2-ljspeech-gruut` (the v1 model, ~380 MB download). The ONNX export mentioned in §5.1 is a later optimisation behind the same `PhonemeRecognizer` seam. `target_ipa` is required (the API always sends the item IPA); G2P from text (gruut) is deferred.
-9. **No recording playback in the mobile app yet** (avoids an audio-player plugin); the API already exposes `GET …/{id}/audio` for it.
+9. **Responsive/safe-area UI (owner requirement during M3):** every practice screen respects notch/Dynamic Island, home indicator and gesture bars (record bar in `SafeArea`), caps content width (960, lists 720), shows item and result side by side from 700 px, and has no overflow up to text scale 2.0; widget tests pump small phone, notched phone, tablet portrait/landscape at scales 1.0/1.3/2.0.
+10. **New env vars are documented in the READMEs**, not `.env.example` (the builder's tooling could not read that file); add `JOB_RUNNER_ENABLED`, `JOB_CONCURRENCY`, `SCORER_PROVIDER`, `WAV2VEC2_MODEL`, `WAV2VEC2_DEVICE` there when convenient — all have safe defaults.
+11. **No recording playback in the mobile app yet** (avoids an audio-player plugin); the API already exposes `GET …/{id}/audio` for it.
 
 ## Out of scope (M4+)
 
@@ -64,10 +66,10 @@ Exam sessions and placement tests (M4), WebSocket push (M5), Ogg/Opus, S3 storag
 - `claim_jobs(p_limit int, p_lease_seconds int) RETURNS TABLE (id, organization_id, kind, payload, attempts, max_attempts, created_at)` — SECURITY DEFINER, `SET search_path = public`: picks `queued AND run_after <= now()` or `running AND locked_until < now()`, oldest `run_after` first, `FOR UPDATE SKIP LOCKED`, sets `status = running`, `attempts + 1`, `locked_until = now() + lease`. EXECUTE granted to `app_runtime` only.
 - RLS on both new tables: `USING / WITH CHECK (organization_id = app_org_id() AND user_id = app_user_id())`.
 
-- [ ] **Step 1:** `tests/rls.rs::attempts_rls_isolation`: seed (owner) org A with talents T1, T2 and org B with T3, one attempt+audio each. As T1 in A: sees 1 attempt and 1 audio row; updating T2's attempt affects 0 rows; inserting an attempt for T2 or for org B fails with an RLS violation. `claim_jobs` callable by the runtime role and claims a queued job exactly once across two concurrent connections.
-- [ ] **Step 2:** `cargo test --test rls` → FAIL (tables missing).
-- [ ] **Step 3:** Write the migration. **Step 4:** rerun → PASS.
-- [ ] **Step 5:** Commit `feat(api): add pronunciation attempts, audio and job claiming schema`.
+- [x] **Step 1:** `tests/rls.rs::attempts_rls_isolation`: seed (owner) org A with talents T1, T2 and org B with T3, one attempt+audio each. As T1 in A: sees 1 attempt and 1 audio row; updating T2's attempt affects 0 rows; inserting an attempt for T2 or for org B fails with an RLS violation. `claim_jobs` callable by the runtime role and claims a queued job exactly once across two concurrent connections.
+- [x] **Step 2:** `cargo test --test rls` → FAIL (tables missing).
+- [x] **Step 3:** Write the migration. **Step 4:** rerun → PASS.
+- [x] **Step 5:** Commit `feat(api): add pronunciation attempts, audio and job claiming schema`.
 
 ### Task 2: WAV validation
 
@@ -79,8 +81,8 @@ Exam sessions and placement tests (M4), WebSocket push (M5), Ogg/Opus, S3 storag
 - `pub const MAX_AUDIO_BYTES: usize = 1_536_000;` `MIN_DURATION_MS = 300`, `MAX_DURATION_MS = 15_000`.
 - `pub struct WavInfo { sample_rate: u32, duration_ms: u32 }`; `pub fn inspect_wav(bytes: &[u8]) -> Result<WavInfo, AudioError>` walks RIFF chunks (skips `LIST` etc., handles odd-size padding); `AudioError` → Indonesian message via `message()`.
 
-- [ ] **Step 1:** Unit tests (WAVs generated in the test): `accepts_pcm16_mono_wav`, `skips_unknown_chunks`, `rejects_non_riff`, `rejects_stereo_and_8_bit`, `rejects_out_of_range_sample_rate`, `rejects_too_short_and_too_long`, `rejects_truncated_data`.
-- [ ] **Step 2:** FAIL → implement → PASS. **Step 3:** Commit `feat(api): validate uploaded WAV audio`.
+- [x] **Step 1:** Unit tests (WAVs generated in the test): `accepts_pcm16_mono_wav`, `skips_unknown_chunks`, `rejects_non_riff`, `rejects_stereo_and_8_bit`, `rejects_out_of_range_sample_rate`, `rejects_too_short_and_too_long`, `rejects_truncated_data`.
+- [x] **Step 2:** FAIL → implement → PASS. **Step 3:** Commit `feat(api): validate uploaded WAV audio`.
 
 ### Task 3: Scorer seam and gRPC client
 
@@ -94,8 +96,8 @@ Exam sessions and placement tests (M4), WebSocket push (M5), Ogg/Opus, S3 storag
 - `trait Scorer: Send + Sync { fn score(&self, input: ScoreInput) -> BoxFuture<'_, Result<ScoreResult, ScoreError>>; }`
 - `GrpcScorer::new(Channel, timeout)`: maps `UNAVAILABLE`/transport errors → `Unavailable`, `INVALID_ARGUMENT`/`FAILED_PRECONDITION` → `Rejected`, everything else (incl. `DEADLINE_EXCEEDED`, `INTERNAL`, `UNIMPLEMENTED`) → `Transient`; unknown enum → `substituted` never silently `correct` (unspecified → error).
 
-- [ ] **Step 1:** `tests/scoring_grpc.rs`: in-process tonic server (generated server stub) → `grpc_scorer_maps_response`, `grpc_status_codes_map_to_errors`, `unreachable_ai_is_unavailable`.
-- [ ] **Step 2:** FAIL → implement → PASS. **Step 3:** Commit `feat(api): add scorer seam with gRPC client for the AI service`.
+- [x] **Step 1:** `tests/scoring_grpc.rs`: in-process tonic server (generated server stub) → `grpc_scorer_maps_response`, `grpc_status_codes_map_to_errors`, `unreachable_ai_is_unavailable`.
+- [x] **Step 2:** FAIL → implement → PASS. **Step 3:** Commit `feat(api): add scorer seam with gRPC client for the AI service`.
 
 ### Task 4: Attempt endpoints
 
@@ -111,8 +113,8 @@ Exam sessions and placement tests (M4), WebSocket push (M5), Ogg/Opus, S3 storag
 - `Attempt { id, item_id?, kind, target_text, target_ipa, status, score?, spoken_ipa?, phonemes?: Vec<PhonemeScore>, model_version?, error_code?, duration_ms, created_at, scored_at? }`.
 - Submit wakes the runner (`state.jobs_wake.notify_one()`).
 
-- [ ] **Step 1:** Tests: `submit_queues_attempt_and_job`, `invalid_audio_is_rejected_and_nothing_stored`, `oversized_audio_is_413`, `unknown_or_foreign_item_is_not_found`, `global_item_can_be_practised`, `platform_admin_cannot_submit`, `other_users_attempt_is_not_found` (detail, audio), `history_lists_own_attempts_by_item`, `audio_download_returns_original_bytes`, `submissions_are_rate_limited`.
-- [ ] **Step 2:** FAIL → implement → PASS. **Step 3:** Commit `feat(api): add pronunciation attempt upload, history and audio download`.
+- [x] **Step 1:** Tests: `submit_queues_attempt_and_job`, `invalid_audio_is_rejected_and_nothing_stored`, `oversized_audio_is_413`, `unknown_or_foreign_item_is_not_found`, `global_item_can_be_practised`, `platform_admin_cannot_submit`, `other_users_attempt_is_not_found` (detail, audio), `history_lists_own_attempts_by_item`, `audio_download_returns_original_bytes`, `submissions_are_rate_limited`.
+- [x] **Step 2:** FAIL → implement → PASS. **Step 3:** Commit `feat(api): add pronunciation attempt upload, history and audio download`.
 
 ### Task 5: Job runner
 
@@ -126,13 +128,13 @@ Exam sessions and placement tests (M4), WebSocket push (M5), Ogg/Opus, S3 storag
 - `jobs::spawn(state, concurrency) -> JoinHandle` loop: `run_once`, then wait for `jobs_wake` or 1 s.
 - Processing: scoped tx (job org + payload user) → load attempt + audio (`FOR UPDATE`), skip if finished, set `processing`, commit; call scorer; second scoped tx → store result (`done`) or decision; mark the job `done`/`queued`(run_after)/`failed`.
 
-- [ ] **Step 1:** Unit tests for `decide` (`unavailable_refunds_until_max_age`, `transient_consumes_attempts`, `rejected_fails_immediately`, `backoff_is_capped`). Integration: `runner_scores_attempt`, `ai_unavailable_keeps_attempt_queued`, `rejected_audio_fails_attempt`, `transient_errors_exhaust_to_failed`, `concurrent_runners_process_each_job_once`, `expired_lease_is_reclaimed`, `finished_attempt_job_is_idempotent`.
-- [ ] **Step 2:** FAIL → implement → PASS. **Step 3:** Commit `feat(api): add Postgres job runner for pronunciation scoring`.
+- [x] **Step 1:** Unit tests for `decide` (`unavailable_refunds_until_max_age`, `transient_consumes_attempts`, `rejected_fails_immediately`, `backoff_is_capped`). Integration: `runner_scores_attempt`, `ai_unavailable_keeps_attempt_queued`, `rejected_audio_fails_attempt`, `transient_errors_exhaust_to_failed`, `concurrent_runners_process_each_job_once`, `expired_lease_is_reclaimed`, `finished_attempt_job_is_idempotent`.
+- [x] **Step 2:** FAIL → implement → PASS. **Step 3:** Commit `feat(api): add Postgres job runner for pronunciation scoring`.
 
 ### Task 6: Contract regeneration
 
-- [ ] **Step 1:** `just gen-api`; diff only `contracts/openapi.json` + `apps/admin/src/api/schema.d.ts`. Admin `npm run typecheck && npm run lint && npm test && npm run build` stay green.
-- [ ] **Step 2:** Commit `chore: regenerate API contract for pronunciation attempts`.
+- [x] **Step 1:** `just gen-api`; diff only `contracts/openapi.json` + `apps/admin/src/api/schema.d.ts`. Admin `npm run typecheck && npm run lint && npm test && npm run build` stay green.
+- [x] **Step 2:** Commit `chore: regenerate API contract for pronunciation attempts`.
 
 ### Task 7: AI service — IPA, alignment, audio decoding
 
@@ -144,8 +146,8 @@ Exam sessions and placement tests (M4), WebSocket push (M5), Ogg/Opus, S3 storag
 - `align.align(target, spoken) -> list[Aligned(expected, spoken, status)]` (Levenshtein, substitution preferred on ties, deterministic); `align.score(aligned) -> float`.
 - `audio.decode_wav(data: bytes) -> Clip(samples: array('h'), sample_rate)`; raises `AudioError` (non-WAV, not 16-bit, empty). Stereo is down-mixed (the API only sends mono, but the AI does not trust callers).
 
-- [ ] **Step 1:** Tests first (`uv run pytest`) → FAIL → implement → PASS; `ruff format --check`, `ruff check`.
-- [ ] **Step 2:** Commit `feat(ai): add IPA tokenizer, phoneme alignment and WAV decoding`.
+- [x] **Step 1:** Tests first (`uv run pytest`) → FAIL → implement → PASS; `ruff format --check`, `ruff check`.
+- [x] **Step 2:** Commit `feat(ai): add IPA tokenizer, phoneme alignment and WAV decoding`.
 
 ### Task 8: AI service — recognizer providers and Score RPC
 
@@ -153,8 +155,8 @@ Exam sessions and placement tests (M4), WebSocket push (M5), Ogg/Opus, S3 storag
 - Create: `pronunciation/base.py` (`PhonemeRecognizer` Protocol: `name`, `model_version`, `load()`, `recognize(clip, target) -> list[str]`), `pronunciation/heuristic.py`, `pronunciation/wav2vec2.py`, `pronunciation/scorer.py` (`PhonemeScorer.score(audio, mime, target_text, target_ipa) -> ScoreOutcome`), `services/pronunciation.py`; tests `test_recognizers.py`, `test_pronunciation_service.py`
 - Modify: `config.py` (`scorer_provider: Literal["heuristic","wav2vec2"] = "heuristic"`, `wav2vec2_model`, `wav2vec2_device`), `server.py` (build + `load()` the recognizer before SERVING; inference in a bounded thread pool), `services/stubs.py` (drop Pronunciation), `tests/test_server.py`, `pyproject.toml` (optional extra `wav2vec2 = ["numpy", "torch", "transformers"]`, `uv lock` only — not installed), `README.md` (how to enable the real model)
 
-- [ ] **Step 1:** Tests: `heuristic_hears_all_phonemes_in_a_tone`, `heuristic_marks_silent_windows_missing`, `heuristic_is_deterministic`, `build_recognizer_defaults_to_heuristic`, `wav2vec2_is_lazy` (constructing it imports nothing heavy; `load()` without torch raises a message naming `uv sync --extra wav2vec2`), `score_rpc_returns_per_phoneme_results`, `score_rpc_rejects_bad_audio` / `…_missing_ipa` (`INVALID_ARGUMENT`).
-- [ ] **Step 2:** FAIL → implement → PASS + ruff. **Step 3:** Commit `feat(ai): score pronunciation through pluggable phoneme recognizers`.
+- [x] **Step 1:** Tests: `heuristic_hears_all_phonemes_in_a_tone`, `heuristic_marks_silent_windows_missing`, `heuristic_is_deterministic`, `build_recognizer_defaults_to_heuristic`, `wav2vec2_is_lazy` (constructing it imports nothing heavy; `load()` without torch raises a message naming `uv sync --extra wav2vec2`), `score_rpc_returns_per_phoneme_results`, `score_rpc_rejects_bad_audio` / `…_missing_ipa` (`INVALID_ARGUMENT`).
+- [x] **Step 2:** FAIL → implement → PASS + ruff. **Step 3:** Commit `feat(ai): score pronunciation through pluggable phoneme recognizers`.
 
 ### Task 9: Mobile practice flow
 
@@ -168,14 +170,14 @@ Exam sessions and placement tests (M4), WebSocket push (M5), Ogg/Opus, S3 storag
 - `AttemptCubit` states: `AttemptIdle`, `AttemptRecording(elapsed)`, `AttemptUploading`, `AttemptScoring`, `AttemptScored(attempt)`, `AttemptFailed(message)`; auto-stop at 15 s; poll every 1 s (injectable) up to 60 polls; deletes the temp file after upload.
 - UI (Indonesian): tabs Fonem / Kata / Kalimat → categories → items → practice page (text, IPA, arti, tombol "Rekam"/"Berhenti", skor besar, chip per fonem: hijau benar, oranye salah ucap, merah terlewat, abu-abu tambahan, plus "Coba lagi").
 
-- [ ] **Step 1:** Tests: repository (`parses categories and items`, `submit sends multipart with item id`, `maps 422 and 429`), cubit (`record → stop → upload → poll until done`, `failed attempt shows error code message`, `permission denied`, `auto-stops at 15 seconds`), widgets (`home lists categories per kind`, `practice page shows score and phoneme chips`).
-- [ ] **Step 2:** FAIL → implement → PASS; `flutter analyze` clean. **Step 3:** Commit `feat(mobile): add pronunciation practice with recording and phoneme feedback`.
+- [x] **Step 1:** Tests: repository (`parses categories and items`, `submit sends multipart with item id`, `maps 422 and 429`), cubit (`record → stop → upload → poll until done`, `failed attempt shows error code message`, `permission denied`, `auto-stops at 15 seconds`), widgets (`home lists categories per kind`, `practice page shows score and phoneme chips`).
+- [x] **Step 2:** FAIL → implement → PASS; `flutter analyze` clean. **Step 3:** Commit `feat(mobile): add pronunciation practice with recording and phoneme feedback`.
 
 ### Task 10: Docs and end-to-end verification
 
 **Files:**
 - Modify: `README.md`, `CLAUDE.md`, `.env.example`, `services/ai/README.md`
 
-- [ ] **Step 1:** Full suites: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` with `TEST_DATABASE_URL`/`TEST_REDIS_URL` (0 "skipped"), `uv run pytest`, ruff, admin checks, `flutter analyze`, `flutter test`.
-- [ ] **Step 2:** E2E smoke on a throwaway database: AI service (heuristic) + API (runner on) → seed org, talent, item → login → upload a generated WAV → poll → `done` with phonemes → drop the database.
-- [ ] **Step 3:** Commit `docs: document M3 pronunciation scoring`, push once, confirm CI.
+- [x] **Step 1:** Full suites: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` with `TEST_DATABASE_URL`/`TEST_REDIS_URL` (0 "skipped"), `uv run pytest`, ruff, admin checks, `flutter analyze`, `flutter test`.
+- [x] **Step 2:** E2E smoke on a throwaway database: AI service (heuristic) + API (runner on) → seed org, talent, item → login → upload a generated WAV → poll → `done` with phonemes → drop the database.
+- [x] **Step 3:** Commit `docs: document M3 pronunciation scoring`, push once, confirm CI.

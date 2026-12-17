@@ -50,8 +50,28 @@ Volume Postgres yang dibuat sebelum M1 belum punya role `talentatalk_app`; jalan
   diimpor dari CSV/XLSX dengan templat yang tersedia; satu baris salah = tidak ada yang disimpan.
 - Urutan diubah dengan tombol naik/turun; bila daftar sudah berubah di tempat lain, muncul pesan
   "Urutan sudah berubah, muat ulang" dan daftar dimuat ulang.
-- Aplikasi mobile akan membaca materi lewat `/v1/catalog/*` (hanya materi aktif, milik organisasi
-  sendiri + global) mulai M3.
+- Aplikasi mobile membaca materi lewat `/v1/catalog/*` (hanya materi aktif, milik organisasi
+  sendiri + global).
+
+### Latihan pengucapan (M3)
+
+1. Di aplikasi: **Latihan pengucapan** → tab Fonem/Kata/Kalimat → kategori → materi.
+2. Tekan **Rekam**, ucapkan teksnya (maks. 15 detik), tekan **Berhenti**. Rekaman WAV 16 kHz mono
+   diunggah ke `POST /v1/pronunciation/attempts` (validasi format/ukuran/durasi di API, maks. 20
+   unggahan per menit per pengguna).
+3. API menyimpan rekaman, membuat job di tabel `jobs`, dan *job runner* (di proses API) memanggil
+   service AI lewat gRPC. Aplikasi melakukan polling `GET /v1/pronunciation/attempts/{id}` sampai
+   muncul skor 0–100 dan status tiap fonem (benar / salah ucap / terlewat / tambahan).
+4. Bila service AI mati, percobaan tetap antri (tidak menghabiskan jatah retry) dan gagal dengan
+   pesan yang jelas setelah 30 menit.
+
+Penilai default di service AI adalah **placeholder heuristik** (tanpa model, hasilnya ditandai
+"Mode uji" di aplikasi). Cara mengaktifkan model Wav2Vec2 asli ada di
+[`services/ai/README.md`](services/ai/README.md#mengaktifkan-model-asli-wav2vec2).
+
+Variabel environment baru: API `JOB_RUNNER_ENABLED` (default `true`), `JOB_CONCURRENCY`
+(default `4`); AI `SCORER_PROVIDER` (`heuristic`/`wav2vec2`), `WAV2VEC2_MODEL`, `WAV2VEC2_DEVICE`,
+`HEURISTIC_SILENCE_RMS`.
 
 ## Status
 
@@ -63,5 +83,10 @@ Volume Postgres yang dibuat sebelum M1 belum punya role `talentatalk_app`; jalan
   wawancara (CRUD, aktif/nonaktif, pengurutan atomik, impor massal dengan templat) di API dan
   dashboard admin, plus katalog baca-saja untuk talenta. Tes integrasi API dengan Postgres dan
   uji end-to-end lulus.
+- **M3 (penilaian pengucapan)** selesai: unggah rekaman, antrian job di Postgres dengan runner
+  (retry/backoff, lease), service AI `PhonemeScorer` dengan provider yang bisa diganti (heuristik
+  default, Wav2Vec2 opsional), dan alur latihan fonem/kata/kalimat di aplikasi mobile (aman untuk
+  notch/home indicator, responsif ponsel kecil hingga tablet). Tes integrasi API, pytest, tes
+  Flutter, dan uji end-to-end (API + AI) lulus.
 
 Tahapan berikutnya ada di dokumen desain §8.
