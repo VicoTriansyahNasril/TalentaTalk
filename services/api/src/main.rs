@@ -66,6 +66,21 @@ async fn main() -> Result<()> {
         );
         return Ok(());
     }
+    // `talentatalk-api create-bucket` creates the S3 bucket for recordings (idempotent).
+    if args.get(1).map(String::as_str) == Some("create-bucket") {
+        let config = Config::from_env()?;
+        let store = talentatalk_api::storage::S3Store::new(&config.storage)?;
+        let created = store.create_bucket().await?;
+        println!(
+            "{}",
+            if created {
+                "bucket ready"
+            } else {
+                "bucket already exists"
+            }
+        );
+        return Ok(());
+    }
     tracing_subscriber::registry()
         .with(EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()))
         .with(fmt::layer().json().flatten_event(true))

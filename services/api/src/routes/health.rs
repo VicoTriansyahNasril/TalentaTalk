@@ -23,6 +23,8 @@ pub struct Readiness {
     pub database: Check,
     pub redis: Check,
     pub ai: Check,
+    /// Object storage for recordings.
+    pub storage: Check,
 }
 
 #[derive(Serialize, ToSchema)]
@@ -65,7 +67,7 @@ pub async fn health() -> Json<Health> {
     })
 }
 
-/// Readiness: database, Redis and the AI service are reachable.
+/// Readiness: database, Redis, the AI service and object storage are reachable.
 #[utoipa::path(
     get,
     path = "/ready",
@@ -73,12 +75,18 @@ pub async fn health() -> Json<Health> {
     responses((status = 200, body = Readiness), (status = 503, body = Readiness))
 )]
 pub async fn ready(State(state): State<AppState>) -> (StatusCode, Json<Readiness>) {
-    let (database, redis, ai) = tokio::join!(check_db(&state), check_redis(&state), check_ai(&state));
+    let (database, redis, ai, storage) = tokio::join!(
+        check_db(&state),
+        check_redis(&state),
+        check_ai(&state),
+        check_storage(&state)
+    );
     let body = Readiness {
-        ready: database.is_ok() && redis.is_ok() && ai.is_ok(),
+        ready: database.is_ok() && redis.is_ok() && ai.is_ok() && storage.is_ok(),
         database: Check::from_result("database", database),
         redis: Check::from_result("redis", redis),
         ai: Check::from_result("ai", ai),
+        storage: Check::from_result("storage", storage),
     };
     let status = if body.ready {
         StatusCode::OK
@@ -126,4 +134,8 @@ async fn check_ai(state: &AppState) -> Result<(), String> {
     } else {
         Err("AI service not serving".into())
     }
+}
+
+async fn check_storage(state: &AppState) -> Result<(), String> {
+    with_timeout(state.store.check()).await
 }

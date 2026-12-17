@@ -19,6 +19,7 @@ pub mod routes;
 pub mod scoring;
 pub mod sheet;
 pub mod state;
+pub mod storage;
 pub mod talents;
 pub mod users;
 pub mod validate;

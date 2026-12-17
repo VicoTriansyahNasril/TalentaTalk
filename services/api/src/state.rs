@@ -10,6 +10,7 @@ use crate::{
     config::Config,
     conversation::ai::{ConversationAi, GrpcConversationAi},
     scoring::{GrpcScorer, Scorer},
+    storage::ObjectStore,
 };
 
 /// Shared, cheaply clonable application state.
@@ -29,6 +30,8 @@ pub struct AppState {
     pub jobs_wake: Arc<Notify>,
     pub jwt: Arc<JwtKeys>,
     pub config: Arc<Config>,
+    /// Recordings (S3-compatible; in-memory in tests).
+    pub store: Arc<dyn ObjectStore>,
 }
 
 impl AppState {
@@ -54,6 +57,7 @@ impl AppState {
         let jwt = JwtKeys::from_pem(&config.jwt_private_key_pem, &config.jwt_public_key_pem)?;
         let scorer = Arc::new(GrpcScorer::new(ai.clone(), GrpcScorer::DEFAULT_TIMEOUT));
         let conversation_ai = Arc::new(GrpcConversationAi::new(ai.clone()));
+        let store = crate::storage::from_config(&config.storage)?;
         Ok(Self {
             db,
             redis,
@@ -64,12 +68,19 @@ impl AppState {
             jobs_wake: Arc::new(Notify::new()),
             jwt: Arc::new(jwt),
             config: Arc::new(config.clone()),
+            store,
         })
     }
 
     /// Same state with another scorer (tests).
     pub fn with_scorer(mut self, scorer: Arc<dyn Scorer>) -> Self {
         self.scorer = scorer;
+        self
+    }
+
+    /// Same state with another object store (tests).
+    pub fn with_store(mut self, store: Arc<dyn ObjectStore>) -> Self {
+        self.store = store;
         self
     }
 

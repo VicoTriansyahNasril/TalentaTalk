@@ -41,6 +41,8 @@ pub struct TestCtx {
     pub state: AppState,
     pub router: Router,
     pub db_name: String,
+    /// The in-memory object store behind `state.store`.
+    pub store: std::sync::Arc<talentatalk_api::storage::MemoryStore>,
     admin_url: String,
 }
 
@@ -124,8 +126,12 @@ pub async fn setup() -> Option<TestCtx> {
         redis_namespace: db_name.clone(),
         job_runner_enabled: false,
         job_concurrency: 4,
+        storage: talentatalk_api::storage::StorageConfig::memory(),
     };
-    let state = AppState::with_pool(&config, app.clone()).unwrap();
+    let store = std::sync::Arc::new(talentatalk_api::storage::MemoryStore::default());
+    let state = AppState::with_pool(&config, app.clone())
+        .unwrap()
+        .with_store(store.clone());
     let router = router(state.clone(), &config)
         .layer(MockConnectInfo(std::net::SocketAddr::from(([10, 0, 0, 1], 4000))));
     Some(TestCtx {
@@ -134,6 +140,7 @@ pub async fn setup() -> Option<TestCtx> {
         state,
         router,
         db_name,
+        store,
         admin_url,
     })
 }

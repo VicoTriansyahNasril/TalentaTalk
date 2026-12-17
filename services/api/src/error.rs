@@ -57,6 +57,9 @@ pub enum ApiError {
     TooManyRequests { retry_after: u64 },
     #[error("payload too large")]
     PayloadTooLarge,
+    /// 503 with an explanation (a dependency such as object storage is down).
+    #[error("unavailable: {0}")]
+    Unavailable(String),
     #[error(transparent)]
     Internal(#[from] anyhow::Error),
 }
@@ -70,6 +73,13 @@ impl ApiError {
 impl From<sqlx::Error> for ApiError {
     fn from(err: sqlx::Error) -> Self {
         Self::Internal(err.into())
+    }
+}
+
+impl From<crate::storage::StoreError> for ApiError {
+    fn from(err: crate::storage::StoreError) -> Self {
+        tracing::error!(error = %err, "object store error");
+        Self::Unavailable("Penyimpanan rekaman sedang tidak tersedia. Coba lagi sebentar lagi.".into())
     }
 }
 
@@ -101,6 +111,12 @@ impl IntoResponse for ApiError {
                 return res;
             }
             ApiError::PayloadTooLarge => (StatusCode::PAYLOAD_TOO_LARGE, "Payload Too Large", None, None),
+            ApiError::Unavailable(d) => (
+                StatusCode::SERVICE_UNAVAILABLE,
+                "Service Unavailable",
+                Some(d),
+                None,
+            ),
             ApiError::Internal(err) => {
                 tracing::error!(error = ?err, "internal error");
                 (

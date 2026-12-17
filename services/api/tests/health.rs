@@ -20,6 +20,10 @@ fn test_config() -> Config {
         redis_namespace: "tt".into(),
         job_runner_enabled: false,
         job_concurrency: 1,
+        storage: talentatalk_api::storage::StorageConfig {
+            endpoint: "http://127.0.0.1:1".into(),
+            ..Default::default()
+        },
     }
 }
 
@@ -52,7 +56,7 @@ async fn ready_reports_unavailable_dependencies() {
     assert_eq!(json["ready"], false);
     assert_eq!(json["database"]["ok"], false);
     // Internal hosts/ports must not leak into the public response.
-    for dep in ["database", "redis", "ai"] {
+    for dep in ["database", "redis", "ai", "storage"] {
         let reason = json[dep]["error"].as_str().unwrap();
         assert!(matches!(reason, "unavailable" | "timeout"), "{dep}: {reason}");
     }

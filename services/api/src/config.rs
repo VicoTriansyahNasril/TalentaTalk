@@ -1,6 +1,8 @@
 use std::{env, net::SocketAddr};
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, bail};
+
+use crate::storage::{Secret, StorageConfig, StorageProvider};
 
 /// Runtime configuration, read from environment variables (see `.env.example`).
 #[derive(Debug, Clone)]
@@ -29,6 +31,8 @@ pub struct Config {
     pub job_runner_enabled: bool,
     /// Jobs processed concurrently by the runner (`JOB_CONCURRENCY`, default 4).
     pub job_concurrency: usize,
+    /// Where recordings are stored (`STORAGE_PROVIDER`, `S3_*`).
+    pub storage: StorageConfig,
 }
 
 impl Config {
@@ -56,6 +60,7 @@ impl Config {
             job_concurrency: var_or("JOB_CONCURRENCY", "4")
                 .parse()
                 .context("JOB_CONCURRENCY must be a number")?,
+            storage: storage_from_env()?,
         })
     }
 }
@@ -67,4 +72,21 @@ fn var_or(key: &str, default: &str) -> String {
 fn pem_var(key: &str) -> Result<String> {
     let raw = env::var(key).with_context(|| format!("{key} is required (run `just gen-jwt-key`)"))?;
     Ok(raw.replace("\\n", "\n"))
+}
+
+fn storage_from_env() -> Result<StorageConfig> {
+    let defaults = StorageConfig::default();
+    let provider = match var_or("STORAGE_PROVIDER", "s3").as_str() {
+        "s3" => StorageProvider::S3,
+        "memory" => StorageProvider::Memory,
+        other => bail!("STORAGE_PROVIDER must be s3 or memory, got {other}"),
+    };
+    Ok(StorageConfig {
+        provider,
+        endpoint: var_or("S3_ENDPOINT", &defaults.endpoint),
+        region: var_or("S3_REGION", &defaults.region),
+        bucket: var_or("S3_BUCKET", &defaults.bucket),
+        access_key: var_or("S3_ACCESS_KEY", ""),
+        secret_key: Secret(var_or("S3_SECRET_KEY", "")),
+    })
 }
