@@ -39,8 +39,9 @@ pub fn router() -> Router<AppState> {
 /// Exam set categories that mark the placement pre-test (compared lower-cased and trimmed).
 pub const PLACEMENT_CATEGORIES: &[&str] = &["placement", "pre-test", "pretest"];
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema, sqlx::Type)]
 #[serde(rename_all = "snake_case")]
+#[sqlx(type_name = "text", rename_all = "snake_case")]
 pub enum PlacementState {
     /// Neither taken nor skipped (show onboarding).
     None,

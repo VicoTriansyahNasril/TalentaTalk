@@ -91,6 +91,13 @@ use crate::{
         crate::conversation::sessions::detail,
         crate::conversation::sessions::end,
         crate::conversation::submit::submit,
+        crate::progress::routes::my_progress,
+        crate::progress::routes::my_history,
+        crate::progress::routes::talent_progress,
+        crate::progress::routes::talent_history,
+        crate::progress::routes::talent_exam_session,
+        crate::progress::routes::talent_conversation,
+        crate::progress::analytics::overview,
     ),
     components(schemas(
         health::Health,
@@ -159,6 +166,10 @@ use crate::{
         sessions::AnswerForm,
         placement::PlacementState,
         placement::PlacementStatus,
+        crate::progress::stats::ProgressStats,
+        crate::progress::history::HistoryItem,
+        crate::progress::history::HistoryKind,
+        crate::progress::analytics::AnalyticsOverview,
     )),
     modifiers(&BearerAuth),
     tags(
@@ -170,6 +181,7 @@ use crate::{
         (name = "catalog", description = "Katalog materi (baca saja) untuk talenta"),
         (name = "practice", description = "Latihan pengucapan: unggah rekaman dan hasil penilaian"),
         (name = "exams", description = "Ujian pengucapan dan pre-test: sesi, jawaban, hasil, riwayat"),
+        (name = "progress", description = "Statistik, riwayat, dan analitik"),
     )
 )]
 pub struct ApiDoc;

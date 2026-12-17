@@ -13,6 +13,7 @@ pub mod openapi;
 pub mod orgs;
 pub mod pagination;
 pub mod practice;
+pub mod progress;
 pub mod realtime;
 pub mod routes;
 pub mod scoring;
@@ -61,6 +62,7 @@ pub fn router(state: AppState, config: &Config) -> Router {
         .merge(practice::router())
         .merge(assessment::router())
         .merge(conversation::router())
+        .merge(progress::router())
         .route("/ws", get(realtime::ws::upgrade));
 
     let cors = CorsLayer::new()
