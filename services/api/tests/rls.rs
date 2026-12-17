@@ -423,3 +423,124 @@ async fn claim_jobs_claims_each_job_once_and_reclaims_expired_leases() {
     assert_eq!(again, vec![(all[0], 2)]);
     ctx.cleanup().await;
 }
+
+/// Owner-seeded exam session with one answer and a completed placement for `user`.
+async fn seed_exam(ctx: &common::TestCtx, org: uuid::Uuid, user: uuid::Uuid) -> uuid::Uuid {
+    let session: uuid::Uuid = sqlx::query_scalar(
+        "INSERT INTO exam_sessions (organization_id, user_id, purpose, title, category, status,
+                                    item_count, score, level, finished_at, completed_at)
+         VALUES ($1, $2, 'placement', 'Pre-test', 'placement', 'completed', 1, 80, 'advanced', now(), now())
+         RETURNING id",
+    )
+    .bind(org)
+    .bind(user)
+    .fetch_one(&ctx.owner)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO exam_answers (session_id, organization_id, user_id, position, sentence, ipa)
+         VALUES ($1, $2, $3, 1, 'Hello there', 'həˈloʊ ðɛr')",
+    )
+    .bind(session)
+    .bind(org)
+    .bind(user)
+    .execute(&ctx.owner)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO placement_tests (organization_id, user_id, session_id, status, score, level)
+         VALUES ($1, $2, $3, 'completed', 80, 'advanced')",
+    )
+    .bind(org)
+    .bind(user)
+    .bind(session)
+    .execute(&ctx.owner)
+    .await
+    .unwrap();
+    session
+}
+
+#[tokio::test]
+async fn exam_rls_isolation() {
+    let Some(ctx) = common::setup().await else { return };
+    let a = ctx.create_org("Org A").await;
+    let b = ctx.create_org("Org B").await;
+    let t1 = ctx
+        .create_user("t1@a.test", "password-1", Some((a, "talent")), false)
+        .await;
+    let t2 = ctx
+        .create_user("t2@a.test", "password-2", Some((a, "talent")), false)
+        .await;
+    let t3 = ctx
+        .create_user("t3@b.test", "password-3", Some((b, "talent")), false)
+        .await;
+    seed_exam(&ctx, a, t1).await;
+    let other = seed_exam(&ctx, a, t2).await;
+    seed_exam(&ctx, b, t3).await;
+
+    let mut tx = as_user(&ctx, a, t1).await;
+    for table in ["exam_sessions", "exam_answers", "placement_tests"] {
+        let n: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT count(*) FROM {table}")))
+            .fetch_one(&mut *tx)
+            .await
+            .unwrap();
+        assert_eq!(n, 1, "{table} visible rows for t1");
+    }
+    let updated = sqlx::query("UPDATE exam_sessions SET score = 0 WHERE id = $1")
+        .bind(other)
+        .execute(&mut *tx)
+        .await
+        .unwrap()
+        .rows_affected();
+    assert_eq!(updated, 0);
+    for (org, user) in [(a, t2), (b, t1)] {
+        let mut sp = tx.begin().await.unwrap();
+        let err = sqlx::query(
+            "INSERT INTO exam_sessions (organization_id, user_id, purpose, title, category, item_count)
+             VALUES ($1, $2, 'exam', 'x', 'x', 1)",
+        )
+        .bind(org)
+        .bind(user)
+        .execute(&mut *sp)
+        .await
+        .unwrap_err();
+        assert!(err.to_string().contains("row-level security"), "{err}");
+        sp.rollback().await.unwrap();
+
+        let mut sp = tx.begin().await.unwrap();
+        let err = sqlx::query(
+            "INSERT INTO placement_tests (organization_id, user_id, status, level)
+             VALUES ($1, $2, 'skipped', 'beginner')",
+        )
+        .bind(org)
+        .bind(user)
+        .execute(&mut *sp)
+        .await
+        .unwrap_err();
+        assert!(err.to_string().contains("row-level security"), "{err}");
+        sp.rollback().await.unwrap();
+    }
+    // Answers for someone else's session are rejected too.
+    let mut sp = tx.begin().await.unwrap();
+    let err = sqlx::query(
+        "INSERT INTO exam_answers (session_id, organization_id, user_id, position, sentence, ipa)
+         VALUES ($1, $2, $3, 2, 'x', 'x')",
+    )
+    .bind(other)
+    .bind(a)
+    .bind(t2)
+    .execute(&mut *sp)
+    .await
+    .unwrap_err();
+    assert!(err.to_string().contains("row-level security"), "{err}");
+    sp.rollback().await.unwrap();
+    tx.rollback().await.unwrap();
+
+    // No context: nothing visible.
+    let n: i64 = sqlx::query_scalar("SELECT count(*) FROM exam_sessions")
+        .fetch_one(&ctx.app)
+        .await
+        .unwrap();
+    assert_eq!(n, 0);
+    ctx.cleanup().await;
+}
