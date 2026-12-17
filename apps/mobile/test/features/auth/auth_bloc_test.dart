@@ -7,7 +7,8 @@ import 'package:talentatalk_mobile/features/auth/presentation/auth_bloc.dart';
 import '../../support/fakes.dart';
 
 /// Lets the fake HTTP round trip (and secure-storage writes) finish before asserting.
-const _io = Duration(milliseconds: 20);
+/// Generous on purpose: 20 ms was flaky when test files run in parallel on a busy machine.
+const _io = Duration(milliseconds: 300);
 
 void main() {
   late MemoryTokenStorage storage;
