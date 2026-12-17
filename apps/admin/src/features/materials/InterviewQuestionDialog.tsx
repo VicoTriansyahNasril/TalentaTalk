@@ -1,7 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import Alert from '@mui/material/Alert'
 import Button from '@mui/material/Button'
-import Dialog from '@mui/material/Dialog'
 import DialogActions from '@mui/material/DialogActions'
 import DialogContent from '@mui/material/DialogContent'
 import DialogTitle from '@mui/material/DialogTitle'
@@ -12,6 +11,7 @@ import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { applyFieldErrors } from '../../api/problem'
 import { type InterviewQuestion, useSaveQuestion } from './api'
+import { ResponsiveDialog } from '../../components/ResponsiveDialog'
 
 const schema = z.object({
   question: z.string().trim().min(1, 'Wajib diisi').max(1000, 'Maksimal 1000 karakter'),
@@ -44,7 +44,7 @@ export function InterviewQuestionDialog({ question, onClose }: { question?: Inte
   })
 
   return (
-    <Dialog open onClose={onClose} fullWidth maxWidth="sm">
+    <ResponsiveDialog open onClose={onClose} fullWidth maxWidth="sm">
       <form onSubmit={onSubmit} noValidate>
         <DialogTitle>{question ? 'Ubah pertanyaan' : 'Tambah pertanyaan'}</DialogTitle>
         <DialogContent>
@@ -73,6 +73,6 @@ export function InterviewQuestionDialog({ question, onClose }: { question?: Inte
           </Button>
         </DialogActions>
       </form>
-    </Dialog>
+    </ResponsiveDialog>
   )
 }

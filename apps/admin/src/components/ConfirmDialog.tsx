@@ -1,9 +1,9 @@
 import Button from '@mui/material/Button'
-import Dialog from '@mui/material/Dialog'
 import DialogActions from '@mui/material/DialogActions'
 import DialogContent from '@mui/material/DialogContent'
 import DialogContentText from '@mui/material/DialogContentText'
 import DialogTitle from '@mui/material/DialogTitle'
+import { ResponsiveDialog } from './ResponsiveDialog'
 
 export function ConfirmDialog(props: {
   open: boolean
@@ -15,7 +15,7 @@ export function ConfirmDialog(props: {
   onClose(): void
 }) {
   return (
-    <Dialog open={props.open} onClose={props.onClose}>
+    <ResponsiveDialog open={props.open} onClose={props.onClose}>
       <DialogTitle>{props.title}</DialogTitle>
       <DialogContent>
         <DialogContentText>{props.message}</DialogContentText>
@@ -26,6 +26,6 @@ export function ConfirmDialog(props: {
           {props.confirmLabel}
         </Button>
       </DialogActions>
-    </Dialog>
+    </ResponsiveDialog>
   )
 }

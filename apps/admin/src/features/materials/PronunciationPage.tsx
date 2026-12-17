@@ -35,6 +35,7 @@ import {
   usePronunciationItems,
 } from './api'
 import { PronunciationDialog } from './PronunciationDialog'
+import { TABLE_MIN_WIDTH } from '../../components/layout'
 
 const selectProps = { select: { native: true }, inputLabel: { shrink: true } } as const
 const FIELD_LABEL: Record<string, string> = {
@@ -119,7 +120,7 @@ export function PronunciationPage() {
       {items.isError && <Alert severity="error">Gagal memuat materi.</Alert>}
       {remove.isError && <Alert severity="error">Gagal menghapus materi.</Alert>}
       <TableContainer component={Paper} variant="outlined">
-        <Table aria-label="Daftar materi pengucapan">
+        <Table aria-label="Daftar materi pengucapan" sx={{ minWidth: TABLE_MIN_WIDTH }}>
           <TableHead>
             <TableRow>
               <TableCell>Jenis</TableCell>

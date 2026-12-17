@@ -1,7 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import Alert from '@mui/material/Alert'
 import Button from '@mui/material/Button'
-import Dialog from '@mui/material/Dialog'
 import DialogActions from '@mui/material/DialogActions'
 import DialogContent from '@mui/material/DialogContent'
 import DialogTitle from '@mui/material/DialogTitle'
@@ -12,6 +11,7 @@ import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { applyFieldErrors } from '../../api/problem'
 import { type ExamItem, useSaveExamItem } from './api'
+import { ResponsiveDialog } from '../../components/ResponsiveDialog'
 
 const schema = z.object({
   sentence: z.string().trim().min(1, 'Wajib diisi').max(500, 'Maksimal 500 karakter'),
@@ -44,7 +44,7 @@ export function ExamItemDialog({ setId, item, onClose }: { setId: string; item?:
   })
 
   return (
-    <Dialog open onClose={onClose} fullWidth maxWidth="sm">
+    <ResponsiveDialog open onClose={onClose} fullWidth maxWidth="sm">
       <form onSubmit={onSubmit} noValidate>
         <DialogTitle>{item ? 'Ubah soal' : 'Tambah soal'}</DialogTitle>
         <DialogContent>
@@ -67,6 +67,6 @@ export function ExamItemDialog({ setId, item, onClose }: { setId: string; item?:
           </Button>
         </DialogActions>
       </form>
-    </Dialog>
+    </ResponsiveDialog>
   )
 }

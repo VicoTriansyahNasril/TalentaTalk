@@ -2,7 +2,6 @@ import DownloadIcon from '@mui/icons-material/Download'
 import UploadFileIcon from '@mui/icons-material/UploadFile'
 import Alert from '@mui/material/Alert'
 import Button from '@mui/material/Button'
-import Dialog from '@mui/material/Dialog'
 import DialogActions from '@mui/material/DialogActions'
 import DialogContent from '@mui/material/DialogContent'
 import DialogTitle from '@mui/material/DialogTitle'
@@ -16,6 +15,7 @@ import TableRow from '@mui/material/TableRow'
 import Typography from '@mui/material/Typography'
 import { useState } from 'react'
 import type { ImportOutcome } from '../api/upload'
+import { ResponsiveDialog } from './ResponsiveDialog'
 
 const COMMON_LABELS: Record<string, string> = { header: 'Header', file: 'Berkas' }
 
@@ -49,7 +49,7 @@ export function ImportDialog(props: {
   }
 
   return (
-    <Dialog open onClose={props.onClose} fullWidth maxWidth="sm">
+    <ResponsiveDialog open onClose={props.onClose} fullWidth maxWidth="sm">
       <DialogTitle>{props.title}</DialogTitle>
       <DialogContent>
         <Stack spacing={2}>
@@ -57,7 +57,7 @@ export function ImportDialog(props: {
             Unggah berkas .xlsx atau .csv dengan kolom {props.columns} (maksimal 1000 baris, 5 MB). Jika ada baris yang
             salah, tidak ada data yang disimpan.
           </Typography>
-          <Stack direction="row" spacing={1}>
+          <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
             <Button
               startIcon={<DownloadIcon />}
               onClick={() => void props.onDownloadTemplate().catch(() => setError('Gagal mengunduh template.'))}
@@ -116,6 +116,6 @@ export function ImportDialog(props: {
           Impor
         </Button>
       </DialogActions>
-    </Dialog>
+    </ResponsiveDialog>
   )
 }

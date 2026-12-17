@@ -20,6 +20,7 @@ import { ScopeChip } from '../../components/ScopeChip'
 import { useDebounced } from '../../hooks/useDebounced'
 import { useExamSets } from './api'
 import { ExamSetDialog } from './ExamSetDialog'
+import { TABLE_MIN_WIDTH } from '../../components/layout'
 
 export function ExamSetsPage() {
   const [search, setSearch] = useState('')
@@ -47,7 +48,7 @@ export function ExamSetsPage() {
       />
       {sets.isError && <Alert severity="error">Gagal memuat set ujian.</Alert>}
       <TableContainer component={Paper} variant="outlined">
-        <Table aria-label="Daftar set ujian">
+        <Table aria-label="Daftar set ujian" sx={{ minWidth: TABLE_MIN_WIDTH }}>
           <TableHead>
             <TableRow>
               <TableCell>Judul</TableCell>

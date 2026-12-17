@@ -21,6 +21,7 @@ import { ScopeChip } from '../../components/ScopeChip'
 import { useDebounced } from '../../hooks/useDebounced'
 import { type ConversationTopic, LEVEL_LABEL, type TopicLevel, useCanManage, useDeleteTopic, useTopics } from './api'
 import { TopicDialog } from './TopicDialog'
+import { TABLE_MIN_WIDTH } from '../../components/layout'
 
 export function TopicsPage() {
   const [search, setSearch] = useState('')
@@ -70,7 +71,7 @@ export function TopicsPage() {
       </Stack>
       {topics.isError && <Alert severity="error">Gagal memuat topik.</Alert>}
       <TableContainer component={Paper} variant="outlined">
-        <Table aria-label="Daftar topik percakapan">
+        <Table aria-label="Daftar topik percakapan" sx={{ minWidth: TABLE_MIN_WIDTH }}>
           <TableHead>
             <TableRow>
               <TableCell>Judul</TableCell>

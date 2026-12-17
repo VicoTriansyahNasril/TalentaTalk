@@ -1,7 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import Alert from '@mui/material/Alert'
 import Button from '@mui/material/Button'
-import Dialog from '@mui/material/Dialog'
 import DialogActions from '@mui/material/DialogActions'
 import DialogContent from '@mui/material/DialogContent'
 import DialogTitle from '@mui/material/DialogTitle'
@@ -12,6 +11,7 @@ import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { applyFieldErrors } from '../../api/problem'
 import { DIFFICULTY_LABEL, KIND_LABEL, type PronunciationItem, useSavePronunciationItem } from './api'
+import { ResponsiveDialog } from '../../components/ResponsiveDialog'
 
 const required = (max: number) => z.string().trim().min(1, 'Wajib diisi').max(max, `Maksimal ${max} karakter`)
 const schema = z.object({
@@ -60,12 +60,12 @@ export function PronunciationDialog({ item, onClose }: { item?: PronunciationIte
   })
 
   return (
-    <Dialog open onClose={onClose} fullWidth maxWidth="sm">
+    <ResponsiveDialog open onClose={onClose} fullWidth maxWidth="sm">
       <form onSubmit={onSubmit} noValidate>
         <DialogTitle>{item ? 'Ubah materi pengucapan' : 'Tambah materi pengucapan'}</DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ pt: 1 }}>
-            <Stack direction="row" spacing={2}>
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
               <TextField select label="Jenis" fullWidth slotProps={selectProps} {...register('kind')}>
                 {Object.entries(KIND_LABEL).map(([value, label]) => (
                   <option key={value} value={value}>
@@ -113,6 +113,6 @@ export function PronunciationDialog({ item, onClose }: { item?: PronunciationIte
           </Button>
         </DialogActions>
       </form>
-    </Dialog>
+    </ResponsiveDialog>
   )
 }

@@ -38,6 +38,7 @@ import {
 } from './api'
 import { InterviewQuestionDialog } from './InterviewQuestionDialog'
 import { moveItem } from './reorder'
+import { TABLE_MIN_WIDTH } from '../../components/layout'
 
 const FIELD_LABEL: Record<string, string> = { question: 'Pertanyaan', position_tag: 'Posisi', active: 'Aktif' }
 
@@ -108,7 +109,7 @@ export function InterviewQuestionsPage() {
         </Alert>
       )}
       <TableContainer component={Paper} variant="outlined">
-        <Table aria-label="Daftar pertanyaan wawancara">
+        <Table aria-label="Daftar pertanyaan wawancara" sx={{ minWidth: TABLE_MIN_WIDTH }}>
           <TableHead>
             <TableRow>
               <TableCell>No.</TableCell>

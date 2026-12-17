@@ -1,7 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import Alert from '@mui/material/Alert'
 import Button from '@mui/material/Button'
-import Dialog from '@mui/material/Dialog'
 import DialogActions from '@mui/material/DialogActions'
 import DialogContent from '@mui/material/DialogContent'
 import DialogTitle from '@mui/material/DialogTitle'
@@ -12,6 +11,7 @@ import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { applyFieldErrors } from '../../api/problem'
 import { type ConversationTopic, LEVEL_LABEL, useSaveTopic } from './api'
+import { ResponsiveDialog } from '../../components/ResponsiveDialog'
 
 const schema = z.object({
   title: z.string().trim().min(1, 'Wajib diisi').max(150, 'Maksimal 150 karakter'),
@@ -49,7 +49,7 @@ export function TopicDialog({ topic, onClose }: { topic?: ConversationTopic; onC
   })
 
   return (
-    <Dialog open onClose={onClose} fullWidth maxWidth="sm">
+    <ResponsiveDialog open onClose={onClose} fullWidth maxWidth="sm">
       <form onSubmit={onSubmit} noValidate>
         <DialogTitle>{topic ? 'Ubah topik' : 'Tambah topik'}</DialogTitle>
         <DialogContent>
@@ -85,6 +85,6 @@ export function TopicDialog({ topic, onClose }: { topic?: ConversationTopic; onC
           </Button>
         </DialogActions>
       </form>
-    </Dialog>
+    </ResponsiveDialog>
   )
 }

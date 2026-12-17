@@ -42,6 +42,7 @@ import {
 import { ExamItemDialog } from './ExamItemDialog'
 import { ExamSetDialog } from './ExamSetDialog'
 import { moveItem } from './reorder'
+import { TABLE_MIN_WIDTH } from '../../components/layout'
 
 const FIELD_LABEL: Record<string, string> = { sentence: 'Kalimat', ipa: 'IPA' }
 
@@ -84,7 +85,7 @@ export function ExamSetDetailPage() {
           <Typography variant="h5" component="h1">
             {data.title}
           </Typography>
-          <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mt: 0.5 }}>
+          <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: 'center', mt: 0.5, flexWrap: 'wrap' }}>
             <Typography variant="body2" color="text.secondary">
               {data.category}
             </Typography>
@@ -118,7 +119,7 @@ export function ExamSetDetailPage() {
         </Alert>
       )}
       {editable && (
-        <Stack direction="row" spacing={1} sx={{ mb: 2 }}>
+        <Stack direction="row" spacing={1} useFlexGap sx={{ mb: 2, flexWrap: 'wrap' }}>
           <Button variant="contained" startIcon={<AddIcon />} onClick={() => setDialog({ kind: 'add' })}>
             Tambah soal
           </Button>
@@ -133,7 +134,7 @@ export function ExamSetDetailPage() {
         </Alert>
       )}
       <TableContainer component={Paper} variant="outlined">
-        <Table aria-label="Daftar soal">
+        <Table aria-label="Daftar soal" sx={{ minWidth: TABLE_MIN_WIDTH }}>
           <TableHead>
             <TableRow>
               <TableCell>No.</TableCell>

@@ -22,6 +22,7 @@ import { useDebounced } from '../../hooks/useDebounced'
 import { type TalentSummary, useSetTalentActive, useTalents } from './api'
 import { ImportDialog } from './ImportDialog'
 import { TalentDialog } from './TalentDialog'
+import { TABLE_MIN_WIDTH } from '../../components/layout'
 
 const dateFormat = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium' })
 
@@ -56,7 +57,7 @@ export function TalentsPage() {
       />
       {talents.isError && <Alert severity="error">Gagal memuat talenta.</Alert>}
       <TableContainer component={Paper} variant="outlined">
-        <Table aria-label="Daftar talenta">
+        <Table aria-label="Daftar talenta" sx={{ minWidth: TABLE_MIN_WIDTH }}>
           <TableHead>
             <TableRow>
               <TableCell>Nama</TableCell>

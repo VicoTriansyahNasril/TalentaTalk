@@ -3,7 +3,6 @@ import AddIcon from '@mui/icons-material/Add'
 import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
-import Dialog from '@mui/material/Dialog'
 import DialogActions from '@mui/material/DialogActions'
 import DialogContent from '@mui/material/DialogContent'
 import DialogTitle from '@mui/material/DialogTitle'
@@ -22,6 +21,8 @@ import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { ApiProblem, applyFieldErrors } from '../../api/problem'
 import { type Organization, useCreateOrgAdmin, useCreateOrganization, useOrganizations } from './api'
+import { ResponsiveDialog } from '../../components/ResponsiveDialog'
+import { TABLE_MIN_WIDTH } from '../../components/layout'
 
 const slugify = (name: string) =>
   name
@@ -55,7 +56,7 @@ function CreateOrganizationDialog({ onClose }: { onClose(): void }) {
   })
   const nameField = register('name')
   return (
-    <Dialog open onClose={onClose} fullWidth maxWidth="xs">
+    <ResponsiveDialog open onClose={onClose} fullWidth maxWidth="xs">
       <form onSubmit={onSubmit} noValidate>
         <DialogTitle>Tambah organisasi</DialogTitle>
         <DialogContent>
@@ -86,7 +87,7 @@ function CreateOrganizationDialog({ onClose }: { onClose(): void }) {
           </Button>
         </DialogActions>
       </form>
-    </Dialog>
+    </ResponsiveDialog>
   )
 }
 
@@ -113,7 +114,7 @@ function CreateAdminDialog({ org, onClose }: { org: Organization; onClose(): voi
     }
   })
   return (
-    <Dialog open onClose={onClose} fullWidth maxWidth="xs">
+    <ResponsiveDialog open onClose={onClose} fullWidth maxWidth="xs">
       <form onSubmit={onSubmit} noValidate>
         <DialogTitle>Admin baru untuk {org.name}</DialogTitle>
         <DialogContent>
@@ -144,7 +145,7 @@ function CreateAdminDialog({ org, onClose }: { org: Organization; onClose(): voi
           )}
         </DialogActions>
       </form>
-    </Dialog>
+    </ResponsiveDialog>
   )
 }
 
@@ -155,7 +156,7 @@ export function OrganizationsPage() {
   const rows = orgs.data?.pages.flatMap((p) => p.items) ?? []
   return (
     <Box>
-      <Stack direction="row" sx={{ mb: 3, alignItems: 'center' }}>
+      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ mb: 3, alignItems: { sm: 'center' } }}>
         <Typography variant="h5" component="h1" sx={{ flexGrow: 1 }}>
           Organisasi
         </Typography>
@@ -165,7 +166,7 @@ export function OrganizationsPage() {
       </Stack>
       {orgs.isError && <Alert severity="error">Gagal memuat organisasi.</Alert>}
       <TableContainer component={Paper} variant="outlined">
-        <Table aria-label="Daftar organisasi">
+        <Table aria-label="Daftar organisasi" sx={{ minWidth: TABLE_MIN_WIDTH }}>
           <TableHead>
             <TableRow>
               <TableCell>Nama</TableCell>

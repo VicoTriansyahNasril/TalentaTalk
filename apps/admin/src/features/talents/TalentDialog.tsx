@@ -1,7 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import Alert from '@mui/material/Alert'
 import Button from '@mui/material/Button'
-import Dialog from '@mui/material/Dialog'
 import DialogActions from '@mui/material/DialogActions'
 import DialogContent from '@mui/material/DialogContent'
 import DialogTitle from '@mui/material/DialogTitle'
@@ -12,6 +11,7 @@ import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { applyFieldErrors } from '../../api/problem'
 import { type TalentSummary, useCreateTalent, useUpdateTalent } from './api'
+import { ResponsiveDialog } from '../../components/ResponsiveDialog'
 
 const base = {
   name: z.string().trim().min(1, 'Wajib diisi').max(100, 'Maksimal 100 karakter'),
@@ -49,7 +49,7 @@ export function TalentDialog({ talent, onClose }: { talent?: TalentSummary; onCl
   })
 
   return (
-    <Dialog open onClose={onClose} fullWidth maxWidth="xs">
+    <ResponsiveDialog open onClose={onClose} fullWidth maxWidth="xs">
       <form onSubmit={onSubmit} noValidate>
         <DialogTitle>{editing ? 'Ubah talenta' : 'Tambah talenta'}</DialogTitle>
         <DialogContent>
@@ -82,6 +82,6 @@ export function TalentDialog({ talent, onClose }: { talent?: TalentSummary; onCl
           </Button>
         </DialogActions>
       </form>
-    </Dialog>
+    </ResponsiveDialog>
   )
 }
