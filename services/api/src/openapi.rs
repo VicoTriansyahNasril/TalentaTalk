@@ -4,7 +4,7 @@ use utoipa::{
 };
 
 use crate::{
-    assessment::{self, result, sessions},
+    assessment::{self, placement, result, sessions},
     auth::{jwt::Role, routes as auth},
     catalog,
     error::{FieldError, Problem},
@@ -82,6 +82,9 @@ use crate::{
         sessions::detail,
         sessions::answer,
         sessions::finish,
+        placement::status,
+        placement::start,
+        placement::skip,
     ),
     components(schemas(
         health::Health,
@@ -146,6 +149,8 @@ use crate::{
         sessions::ExamResult,
         sessions::StartExam,
         sessions::AnswerForm,
+        placement::PlacementState,
+        placement::PlacementStatus,
     )),
     modifiers(&BearerAuth),
     tags(

@@ -46,6 +46,9 @@ pub enum ApiError {
     Forbidden,
     #[error("not found")]
     NotFound,
+    /// 404 with an explanation for the user (e.g. "Pre-test belum tersedia").
+    #[error("not found: {0}")]
+    NotFoundDetail(String),
     #[error("conflict: {0}")]
     Conflict(String),
     #[error("validation failed")]
@@ -82,6 +85,7 @@ impl IntoResponse for ApiError {
             ApiError::Unauthorized => (StatusCode::UNAUTHORIZED, "Unauthorized", None, None),
             ApiError::Forbidden => (StatusCode::FORBIDDEN, "Forbidden", None, None),
             ApiError::NotFound => (StatusCode::NOT_FOUND, "Not Found", None, None),
+            ApiError::NotFoundDetail(d) => (StatusCode::NOT_FOUND, "Not Found", Some(d), None),
             ApiError::Conflict(d) => (StatusCode::CONFLICT, "Conflict", Some(d), None),
             ApiError::Validation(errs) => (
                 StatusCode::UNPROCESSABLE_ENTITY,
