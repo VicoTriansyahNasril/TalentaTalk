@@ -138,7 +138,7 @@ impl RawDraft<'_> {
     }
 }
 
-pub(super) fn select_sql() -> String {
+pub(crate) fn select_sql() -> String {
     format!(
         "SELECT id, {SCOPE_SQL} AS scope, kind, category, text, ipa, meaning, definition, difficulty,
                 created_at, updated_at

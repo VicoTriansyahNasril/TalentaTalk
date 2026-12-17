@@ -5,6 +5,7 @@ use utoipa::{
 
 use crate::{
     auth::{jwt::Role, routes as auth},
+    catalog,
     error::{FieldError, Problem},
     materials::{self, exams, import as material_import, interview, pronunciation, topics},
     orgs,
@@ -65,6 +66,11 @@ use crate::{
         material_import::exam_items_template,
         material_import::import_questions,
         material_import::questions_template,
+        catalog::categories,
+        catalog::pronunciation_items,
+        catalog::exam_sets,
+        catalog::exam_set,
+        catalog::conversation_topics,
     ),
     components(schemas(
         health::Health,
@@ -112,6 +118,7 @@ use crate::{
         interview::InterviewQuestion,
         interview::CreateInterviewQuestion,
         interview::UpdateInterviewQuestion,
+        catalog::CategorySummary,
     )),
     modifiers(&BearerAuth),
     tags(
@@ -120,6 +127,7 @@ use crate::{
         (name = "organizations", description = "Kelola organisasi (platform admin)"),
         (name = "talents", description = "Kelola talenta (admin organisasi)"),
         (name = "materials", description = "Kelola materi: pengucapan, ujian, topik, wawancara"),
+        (name = "catalog", description = "Katalog materi (baca saja) untuk talenta"),
     )
 )]
 pub struct ApiDoc;

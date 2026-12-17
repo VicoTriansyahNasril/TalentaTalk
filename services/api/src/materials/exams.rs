@@ -128,7 +128,7 @@ impl ItemDraft {
     }
 }
 
-pub(super) fn select_sql() -> String {
+pub(crate) fn select_sql() -> String {
     format!(
         "SELECT s.id, {SCOPE_SQL} AS scope, s.category, s.title, s.active,
                 (SELECT count(*) FROM exam_items i WHERE i.exam_set_id = s.id) AS item_count,
@@ -146,7 +146,7 @@ pub(super) fn item_list(set_id: Uuid) -> List {
     }
 }
 
-pub(super) async fn items(tx: &mut Tx, set_id: Uuid) -> Result<Vec<ExamItem>, ApiError> {
+pub(crate) async fn items(tx: &mut Tx, set_id: Uuid) -> Result<Vec<ExamItem>, ApiError> {
     Ok(sqlx::query_as(
         "SELECT id, sentence, ipa, position FROM exam_items WHERE exam_set_id = $1 ORDER BY position",
     )
