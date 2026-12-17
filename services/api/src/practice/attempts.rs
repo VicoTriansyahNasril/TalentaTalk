@@ -226,7 +226,8 @@ pub(crate) async fn enqueue(
     target: &Target<'_>,
     info: &WavInfo,
     audio: &[u8],
-) -> Result<Attempt, sqlx::Error> {
+    store: &std::sync::Arc<dyn crate::storage::ObjectStore>,
+) -> Result<(Attempt, crate::storage::Upload), audio_store::AudioError> {
     let row: AttemptRow = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "INSERT INTO pronunciation_attempts
            (organization_id, user_id, item_id, kind, target_text, target_ipa, duration_ms, origin)
@@ -243,14 +244,14 @@ pub(crate) async fn enqueue(
     .bind(target.origin.as_str())
     .fetch_one(&mut **tx)
     .await?;
-    audio_store::put(tx, row.id, org, user, WAV_MIME, audio).await?;
+    let upload = audio_store::put(tx, store, row.id, org, user, WAV_MIME, audio).await?;
     sqlx::query("INSERT INTO jobs (organization_id, kind, payload) VALUES ($1, $2, $3)")
         .bind(org)
         .bind(SCORE_JOB)
         .bind(json!({ "attempt_id": row.id, "user_id": user }))
         .execute(&mut **tx)
         .await?;
-    Ok(row.into())
+    Ok((row.into(), upload))
 }
 
 #[derive(ToSchema)]
@@ -321,7 +322,7 @@ pub async fn submit(
     .await?
     .ok_or(ApiError::NotFound)?;
 
-    let attempt = enqueue(
+    let (attempt, upload) = enqueue(
         &mut tx,
         org,
         auth.user_id,
@@ -334,9 +335,11 @@ pub async fn submit(
         },
         &info,
         &audio,
+        &state.store,
     )
     .await?;
     tx.commit().await?;
+    upload.keep();
     state.jobs_wake.notify_one();
     Ok((StatusCode::ACCEPTED, Json(attempt)))
 }
@@ -457,7 +460,7 @@ pub async fn download_audio(
 ) -> Result<Response, ApiError> {
     practising_org(&auth)?;
     let mut tx = db::scoped(&state.db, &auth).await?;
-    let audio = audio_store::get(&mut tx, id, auth.user_id)
+    let audio = audio_store::get(&mut tx, state.store.as_ref(), id, auth.user_id)
         .await?
         .ok_or(ApiError::NotFound)?;
     tx.commit().await?;

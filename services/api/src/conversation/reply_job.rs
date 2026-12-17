@@ -99,7 +99,7 @@ pub async fn process(state: &AppState, job: &ClaimedJob) -> anyhow::Result<()> {
     }
     set_status(&mut tx, c.turn, TurnStatus::Processing).await?;
     let audio = if input == TurnInput::Audio && text.is_empty() {
-        turn_audio::get(&mut tx, c.turn, c.user).await?
+        turn_audio::get(&mut tx, state.store.as_ref(), c.turn, c.user).await?
     } else {
         None
     };

@@ -1,37 +1,51 @@
-//! Storage for spoken conversation turns (Postgres for now, like practice recordings).
+//! Storage for spoken conversation turns: object storage plus the `conversation_audio` index
+//! row, exactly like practice recordings (`practice::audio_store`).
 
 use uuid::Uuid;
 
-use crate::{db::Tx, practice::audio_store::StoredAudio};
+use crate::{
+    db::Tx,
+    practice::audio_store::{AudioError, StoredAudio, load},
+    storage::{self, ObjectStore, Upload},
+};
 
 pub async fn put(
     tx: &mut Tx,
+    store: &std::sync::Arc<dyn ObjectStore>,
     turn_id: Uuid,
     org: Uuid,
     user: Uuid,
     mime_type: &str,
     data: &[u8],
-) -> Result<(), sqlx::Error> {
+) -> Result<Upload, AudioError> {
+    let key = storage::conversation_key(org, user, turn_id);
+    let upload = Upload::put(store, key, data, mime_type).await?;
     sqlx::query(
-        "INSERT INTO conversation_audio (turn_id, organization_id, user_id, mime_type, data)
+        "INSERT INTO conversation_audio (turn_id, organization_id, user_id, mime_type, object_key)
          VALUES ($1, $2, $3, $4, $5)",
     )
     .bind(turn_id)
     .bind(org)
     .bind(user)
     .bind(mime_type)
-    .bind(data)
+    .bind(upload.key())
     .execute(&mut **tx)
     .await?;
-    Ok(())
+    Ok(upload)
 }
 
-pub async fn get(tx: &mut Tx, turn_id: Uuid, user: Uuid) -> Result<Option<StoredAudio>, sqlx::Error> {
-    let row: Option<(String, Vec<u8>)> =
-        sqlx::query_as("SELECT mime_type, data FROM conversation_audio WHERE turn_id = $1 AND user_id = $2")
-            .bind(turn_id)
-            .bind(user)
-            .fetch_optional(&mut **tx)
-            .await?;
-    Ok(row.map(|(mime_type, data)| StoredAudio { mime_type, data }))
+pub async fn get(
+    tx: &mut Tx,
+    store: &dyn ObjectStore,
+    turn_id: Uuid,
+    user: Uuid,
+) -> Result<Option<StoredAudio>, AudioError> {
+    let row: Option<(String, Option<Vec<u8>>, Option<String>)> = sqlx::query_as(
+        "SELECT mime_type, data, object_key FROM conversation_audio WHERE turn_id = $1 AND user_id = $2",
+    )
+    .bind(turn_id)
+    .bind(user)
+    .fetch_optional(&mut **tx)
+    .await?;
+    load(store, row).await
 }

@@ -41,7 +41,7 @@ pub async fn process(state: &AppState, job: &ClaimedJob) -> anyhow::Result<()> {
     .bind(payload.user_id)
     .fetch_optional(&mut *tx)
     .await?;
-    let audio = audio_store::get(&mut tx, payload.attempt_id, payload.user_id).await?;
+    let audio = audio_store::get(&mut tx, state.store.as_ref(), payload.attempt_id, payload.user_id).await?;
     let (Some((status, target_text, target_ipa)), Some(audio)) = (row, audio) else {
         jobs::fail(&mut tx, job.id, "attempt or audio no longer exists").await?;
         tx.commit().await?;

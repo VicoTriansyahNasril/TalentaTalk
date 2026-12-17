@@ -532,3 +532,35 @@ async fn history_lists_own_sessions() {
     assert!(page["items"].as_array().unwrap().is_empty());
     ctx.cleanup().await;
 }
+
+#[tokio::test]
+async fn turn_audio_goes_to_object_store() {
+    let Some((ctx, _ai)) = setup().await else { return };
+    let (_, talent, id) = conversation(&ctx).await;
+    let (status, turn) = ctx.send_turn(&talent, &id, None, Some(&common::wav())).await;
+    assert_eq!(status, StatusCode::ACCEPTED, "{turn}");
+    let turn_id = turn["id"].as_str().unwrap();
+    let (org, user, key, inline): (uuid::Uuid, uuid::Uuid, Option<String>, Option<Vec<u8>>) = sqlx::query_as(
+        "SELECT organization_id, user_id, object_key, data FROM conversation_audio WHERE turn_id = $1::uuid",
+    )
+    .bind(turn_id)
+    .fetch_one(&ctx.owner)
+    .await
+    .unwrap();
+    assert!(inline.is_none());
+    let expected = format!("audio/conversation/{org}/{user}/{turn_id}.wav");
+    assert_eq!(key.as_deref(), Some(expected.as_str()));
+    assert_eq!(ctx.store.keys(), [expected]);
+    // The reply job transcribes from the store.
+    ctx.drain_jobs().await;
+    let body = session(&ctx, &talent, &id).await;
+    assert_eq!(body["turns"][1]["status"], "done", "{body}");
+
+    // Store down: the turn is refused and nothing is queued.
+    ctx.store.set_failing(true);
+    let before = ctx.count("SELECT count(*) FROM conversation_turns").await;
+    let (status, _) = ctx.send_turn(&talent, &id, None, Some(&common::wav())).await;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(ctx.count("SELECT count(*) FROM conversation_turns").await, before);
+    ctx.cleanup().await;
+}

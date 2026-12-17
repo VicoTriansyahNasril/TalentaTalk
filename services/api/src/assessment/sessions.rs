@@ -402,7 +402,7 @@ pub async fn answer(
     if status != SessionStatus::InProgress {
         return Err(ApiError::Conflict("Sesi ujian sudah selesai".into()));
     }
-    let attempt = attempts::enqueue(
+    let (attempt, upload) = attempts::enqueue(
         &mut tx,
         org,
         auth.user_id,
@@ -415,6 +415,7 @@ pub async fn answer(
         },
         &info,
         &audio,
+        &state.store,
     )
     .await?;
     sqlx::query("UPDATE exam_answers SET attempt_id = $2, answered_at = now() WHERE id = $1")
@@ -427,6 +428,7 @@ pub async fn answer(
         .execute(&mut *tx)
         .await?;
     tx.commit().await?;
+    upload.keep();
     state.jobs_wake.notify_one();
     Ok((StatusCode::ACCEPTED, Json(attempt)))
 }

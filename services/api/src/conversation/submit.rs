@@ -149,6 +149,7 @@ pub async fn submit(
             "Batas giliran tercapai, akhiri sesi untuk melihat ringkasan".into(),
         ));
     }
+    let mut upload = None;
     let turn = match &content {
         Content::Text(text) => {
             turns::insert(
@@ -181,7 +182,9 @@ pub async fn submit(
                 None,
             )
             .await?;
-            turn_audio::put(&mut tx, turn.id, org, auth.user_id, WAV_MIME, bytes).await?;
+            upload = Some(
+                turn_audio::put(&mut tx, &state.store, turn.id, org, auth.user_id, WAV_MIME, bytes).await?,
+            );
             turn
         }
     };
@@ -192,6 +195,9 @@ pub async fn submit(
         .execute(&mut *tx)
         .await?;
     tx.commit().await?;
+    if let Some(upload) = upload {
+        upload.keep();
+    }
     state.jobs_wake.notify_one();
     Ok((StatusCode::ACCEPTED, Json(turn)))
 }

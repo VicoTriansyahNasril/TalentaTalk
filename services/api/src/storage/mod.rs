@@ -103,3 +103,79 @@ pub fn pronunciation_key(org: uuid::Uuid, user: uuid::Uuid, attempt: uuid::Uuid)
 pub fn conversation_key(org: uuid::Uuid, user: uuid::Uuid, turn: uuid::Uuid) -> String {
     format!("audio/conversation/{org}/{user}/{turn}.wav")
 }
+
+/// An object written as part of a request. Dropping it without `keep()` (the transaction that
+/// references it failed or was never committed) deletes the object in the background.
+pub struct Upload {
+    store: Arc<dyn ObjectStore>,
+    key: String,
+    keep: bool,
+}
+
+impl Upload {
+    pub async fn put(
+        store: &Arc<dyn ObjectStore>,
+        key: String,
+        data: &[u8],
+        content_type: &str,
+    ) -> Result<Self, StoreError> {
+        store.put(&key, data, content_type).await?;
+        Ok(Self {
+            store: store.clone(),
+            key,
+            keep: false,
+        })
+    }
+
+    pub fn key(&self) -> &str {
+        &self.key
+    }
+
+    /// Call after the referencing transaction committed.
+    pub fn keep(mut self) {
+        self.keep = true;
+    }
+}
+
+impl Drop for Upload {
+    fn drop(&mut self) {
+        if self.keep {
+            return;
+        }
+        let (store, key) = (self.store.clone(), std::mem::take(&mut self.key));
+        if let Ok(rt) = tokio::runtime::Handle::try_current() {
+            rt.spawn(async move {
+                if let Err(err) = store.delete(&key).await {
+                    tracing::warn!(error = %err, key, "could not delete uncommitted object");
+                }
+            });
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn upload_is_deleted_unless_kept() {
+        let memory = Arc::new(MemoryStore::default());
+        let store: Arc<dyn ObjectStore> = memory.clone();
+        Upload::put(&store, "a.wav".into(), b"1", "audio/wav")
+            .await
+            .unwrap()
+            .keep();
+        drop(
+            Upload::put(&store, "b.wav".into(), b"2", "audio/wav")
+                .await
+                .unwrap(),
+        );
+        for _ in 0..100 {
+            if memory.keys() == ["a.wav"] {
+                return;
+            }
+            tokio::task::yield_now().await;
+        }
+        panic!("left: {:?}", memory.keys());
+    }
+}

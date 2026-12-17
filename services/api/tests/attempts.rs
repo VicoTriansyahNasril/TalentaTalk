@@ -258,3 +258,101 @@ async fn submissions_are_rate_limited() {
     assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
     ctx.cleanup().await;
 }
+
+#[tokio::test]
+async fn audio_goes_to_object_store() {
+    let Some(ctx) = common::setup().await else { return };
+    let ctx = ctx.with_scorer(common::FakeScorer::ok());
+    let (org, admin) = ctx.org_admin("Acme").await;
+    let talent = ctx.talent(org, "t@acme.test").await;
+    let item = ctx.practice_item(&admin, "think", "θɪŋk").await;
+    let audio = tone_wav(700, 22_050);
+    let (status, body) = ctx.submit_attempt(&talent, Some(&item), Some(&audio)).await;
+    assert_eq!(status, StatusCode::ACCEPTED, "{body}");
+    let id = body["id"].as_str().unwrap();
+
+    let (user, key, inline): (uuid::Uuid, Option<String>, Option<Vec<u8>>) = sqlx::query_as(
+        "SELECT user_id, object_key, data FROM pronunciation_audio WHERE attempt_id = $1::uuid",
+    )
+    .bind(id)
+    .fetch_one(&ctx.owner)
+    .await
+    .unwrap();
+    assert!(inline.is_none(), "bytes are not kept in Postgres");
+    let expected = format!("audio/pronunciation/{org}/{user}/{id}.wav");
+    assert_eq!(key.as_deref(), Some(expected.as_str()));
+    assert_eq!(ctx.store.keys(), std::slice::from_ref(&expected));
+    assert_eq!(ctx.store.content_type(&expected).as_deref(), Some("audio/wav"));
+
+    // The scoring job reads the clip from the store.
+    assert_eq!(ctx.drain_jobs().await, 1);
+    let (status, body) = ctx
+        .call(
+            Method::GET,
+            &format!("/v1/pronunciation/attempts/{id}"),
+            &talent,
+            None,
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["status"], "done", "{body}");
+    ctx.cleanup().await;
+}
+
+#[tokio::test]
+async fn audio_stored_before_m7_is_still_served() {
+    let Some(ctx) = common::setup().await else { return };
+    let (org, admin) = ctx.org_admin("Acme").await;
+    let talent = ctx.talent(org, "t@acme.test").await;
+    let item = ctx.practice_item(&admin, "think", "θɪŋk").await;
+    let (_, body) = ctx.submit_attempt(&talent, Some(&item), Some(&wav())).await;
+    let id = body["id"].as_str().unwrap();
+    // Simulate a pre-M7 row: bytes inline, no object.
+    let legacy = tone_wav(500, 16_000);
+    sqlx::query("UPDATE pronunciation_audio SET data = $2, object_key = NULL WHERE attempt_id = $1::uuid")
+        .bind(id)
+        .bind(&legacy)
+        .execute(&ctx.owner)
+        .await
+        .unwrap();
+    let req = Request::builder()
+        .uri(format!("/v1/pronunciation/attempts/{id}/audio"))
+        .header("authorization", &talent)
+        .body(Body::empty())
+        .unwrap();
+    let (status, _, bytes) = ctx.raw(req).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(bytes, legacy);
+    ctx.cleanup().await;
+}
+
+#[tokio::test]
+async fn store_outage_fails_submission_without_rows() {
+    let Some(ctx) = common::setup().await else { return };
+    let (org, admin) = ctx.org_admin("Acme").await;
+    let talent = ctx.talent(org, "t@acme.test").await;
+    let item = ctx.practice_item(&admin, "think", "θɪŋk").await;
+    ctx.store.set_failing(true);
+    let (status, body) = ctx.submit_attempt(&talent, Some(&item), Some(&wav())).await;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "{body}");
+    assert!(body["detail"].as_str().unwrap().contains("tidak tersedia"));
+    assert_eq!(ctx.count("SELECT count(*) FROM pronunciation_attempts").await, 0);
+    assert_eq!(ctx.count("SELECT count(*) FROM jobs").await, 0);
+    ctx.store.set_failing(false);
+
+    // A missing object reads as a missing recording.
+    let (_, body) = ctx.submit_attempt(&talent, Some(&item), Some(&wav())).await;
+    let id = body["id"].as_str().unwrap();
+    for key in ctx.store.keys() {
+        talentatalk_api::storage::ObjectStore::delete(ctx.store.as_ref(), &key)
+            .await
+            .unwrap();
+    }
+    let req = Request::builder()
+        .uri(format!("/v1/pronunciation/attempts/{id}/audio"))
+        .header("authorization", &talent)
+        .body(Body::empty())
+        .unwrap();
+    assert_eq!(ctx.raw(req).await.0, StatusCode::NOT_FOUND);
+    ctx.cleanup().await;
+}
