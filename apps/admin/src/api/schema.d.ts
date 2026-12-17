@@ -89,6 +89,344 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/catalog/conversation-topics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Conversation topics, easiest level first. */
+        get: operations["list_catalog_conversation_topics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/catalog/exam-sets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Active exam sets that have at least one item. */
+        get: operations["list_catalog_exam_sets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/catalog/exam-sets/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One active exam set with its ordered items (404 when inactive or not visible). */
+        get: operations["get_catalog_exam_set"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/catalog/pronunciation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pronunciation items for practice, oldest first (`cursor` = last id seen). */
+        get: operations["list_catalog_pronunciation_items"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/catalog/pronunciation/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pronunciation categories with their item counts, sorted by kind then category. */
+        get: operations["list_catalog_pronunciation_categories"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/conversation-topics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List conversation topics (org admin: own + global; platform admin: global). */
+        get: operations["list_conversation_topics"];
+        put?: never;
+        /** Create a conversation topic (org admin: own organization; platform admin: global). */
+        post: operations["create_conversation_topic"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/conversation-topics/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One conversation topic (own or global). */
+        get: operations["get_conversation_topic"];
+        put?: never;
+        post?: never;
+        /** Delete a conversation topic the caller owns. */
+        delete: operations["delete_conversation_topic"];
+        options?: never;
+        head?: never;
+        /** Update a conversation topic the caller owns. */
+        patch: operations["update_conversation_topic"];
+        trace?: never;
+    };
+    "/v1/exam-sets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List exam sets (org admin: own + global; platform admin: global). */
+        get: operations["list_exam_sets"];
+        put?: never;
+        /** Create an exam set (org admin: own organization; platform admin: global). */
+        post: operations["create_exam_set"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/exam-sets/import/template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download the exam item import template (.xlsx). */
+        get: operations["download_exam_item_import_template"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/exam-sets/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One exam set with its ordered items (own or global). */
+        get: operations["get_exam_set"];
+        put?: never;
+        post?: never;
+        /** Delete an exam set the caller owns, with its items. */
+        delete: operations["delete_exam_set"];
+        options?: never;
+        head?: never;
+        /** Update an exam set the caller owns (`active` toggles it). */
+        patch: operations["update_exam_set"];
+        trace?: never;
+    };
+    "/v1/exam-sets/{id}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Append an item to an exam set the caller owns. */
+        post: operations["create_exam_item"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/exam-sets/{id}/items/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import items into an exam set the caller owns, appended in file order. */
+        post: operations["import_exam_items"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/exam-sets/{id}/items/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Reorder all items of a set. `ids` must list every current item exactly once (else 409). */
+        put: operations["reorder_exam_items"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/exam-sets/{id}/items/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete an item; later items move up so positions stay 1..n. */
+        delete: operations["delete_exam_item"];
+        options?: never;
+        head?: never;
+        /** Update an item of an exam set the caller owns. */
+        patch: operations["update_exam_item"];
+        trace?: never;
+    };
+    "/v1/interview-questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One owner's questions ordered by position (org admin: own list by default, `scope=global`
+         *     for the read-only global list; platform admin: global).
+         */
+        get: operations["list_interview_questions"];
+        put?: never;
+        /** Append a question to the caller's list. */
+        post: operations["create_interview_question"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/interview-questions/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import interview questions into the caller's list, appended in file order. */
+        post: operations["import_interview_questions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/interview-questions/import/template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download the interview question import template (.xlsx). */
+        get: operations["download_interview_question_import_template"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/interview-questions/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Reorder the caller's whole list. `ids` must list every current question exactly once
+         *     (else 409).
+         */
+        put: operations["reorder_interview_questions"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/interview-questions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a question the caller owns; later questions move up so positions stay 1..n. */
+        delete: operations["delete_interview_question"];
+        options?: never;
+        head?: never;
+        /** Update a question the caller owns (`active` toggles it). */
+        patch: operations["update_interview_question"];
+        trace?: never;
+    };
     "/v1/me": {
         parameters: {
             query?: never;
@@ -173,6 +511,77 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/v1/pronunciation-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List pronunciation items (org admin: own + global; platform admin: global). */
+        get: operations["list_pronunciation_items"];
+        put?: never;
+        /** Create a pronunciation item (org admin: own organization; platform admin: global). */
+        post: operations["create_pronunciation_item"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/pronunciation-items/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import pronunciation items (multipart field `file`: .xlsx/.csv, max 5 MB, 1000 rows). */
+        post: operations["import_pronunciation_items"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/pronunciation-items/import/template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download the pronunciation import template (.xlsx). */
+        get: operations["download_pronunciation_import_template"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/pronunciation-items/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One pronunciation item (own or global). */
+        get: operations["get_pronunciation_item"];
+        put?: never;
+        post?: never;
+        /** Delete a pronunciation item the caller owns. */
+        delete: operations["delete_pronunciation_item"];
+        options?: never;
+        head?: never;
+        /** Update a pronunciation item the caller owns. */
+        patch: operations["update_pronunciation_item"];
         trace?: never;
     };
     "/v1/talents": {
@@ -283,6 +692,12 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        CategorySummary: {
+            category: string;
+            /** Format: int64 */
+            item_count: number;
+            kind: components["schemas"]["PronunciationKind"];
+        };
         ChangePasswordRequest: {
             current_password: string;
             new_password: string;
@@ -290,6 +705,38 @@ export interface components {
         Check: {
             error?: string | null;
             ok: boolean;
+        };
+        ConversationTopic: {
+            /** Format: date-time */
+            created_at: string;
+            description?: string | null;
+            /** Format: uuid */
+            id: string;
+            level: components["schemas"]["TopicLevel"];
+            scope: components["schemas"]["Scope"];
+            title: string;
+        };
+        CreateConversationTopic: {
+            description?: string | null;
+            level: components["schemas"]["TopicLevel"];
+            title: string;
+        };
+        CreateExamItem: {
+            /** @description Target pronunciation in IPA (required). */
+            ipa: string;
+            sentence: string;
+        };
+        CreateExamSet: {
+            /** @description Default `true`. */
+            active?: boolean | null;
+            category: string;
+            title: string;
+        };
+        CreateInterviewQuestion: {
+            /** @description Default `true`. */
+            active?: boolean | null;
+            position_tag?: string | null;
+            question: string;
         };
         CreateMember: {
             email: string;
@@ -301,11 +748,50 @@ export interface components {
             /** @description 3–50 chars: lowercase letters, digits and hyphens. */
             slug: string;
         };
+        CreatePronunciationItem: {
+            category: string;
+            definition?: string | null;
+            difficulty?: components["schemas"]["Difficulty"] | null;
+            /** @description Target pronunciation in IPA (required). */
+            ipa: string;
+            kind: components["schemas"]["PronunciationKind"];
+            meaning?: string | null;
+            text: string;
+        };
         CreateTalent: {
             email: string;
             name: string;
             /** @description Initial password (8–128 characters). */
             password: string;
+        };
+        /** @enum {string} */
+        Difficulty: "easy" | "medium" | "hard";
+        ExamItem: {
+            /** Format: uuid */
+            id: string;
+            ipa: string;
+            /**
+             * Format: int32
+             * @description 1-based, dense within the set.
+             */
+            position: number;
+            sentence: string;
+        };
+        ExamSet: {
+            active: boolean;
+            category: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: int64 */
+            item_count: number;
+            scope: components["schemas"]["Scope"];
+            title: string;
+        };
+        ExamSetDetail: components["schemas"]["ExamSet"] & {
+            /** @description Ordered by `position`. */
+            items: components["schemas"]["ExamItem"][];
         };
         /** @description One invalid input field. */
         FieldError: {
@@ -326,6 +812,20 @@ export interface components {
         ImportResult: {
             /** Format: int32 */
             created: number;
+        };
+        InterviewQuestion: {
+            active: boolean;
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: int32
+             * @description 1-based, dense within the owner's list.
+             */
+            position: number;
+            /** @description Job position the question targets (free text, e.g. "Backend"). */
+            position_tag?: string | null;
+            question: string;
+            scope: components["schemas"]["Scope"];
         };
         LoginRequest: {
             email: string;
@@ -359,6 +859,36 @@ export interface components {
             /** Format: int64 */
             talent_count: number;
         };
+        Page_ConversationTopic: {
+            items: {
+                /** Format: date-time */
+                created_at: string;
+                description?: string | null;
+                /** Format: uuid */
+                id: string;
+                level: components["schemas"]["TopicLevel"];
+                scope: components["schemas"]["Scope"];
+                title: string;
+            }[];
+            /** Format: uuid */
+            next_cursor?: string | null;
+        };
+        Page_ExamSet: {
+            items: {
+                active: boolean;
+                category: string;
+                /** Format: date-time */
+                created_at: string;
+                /** Format: uuid */
+                id: string;
+                /** Format: int64 */
+                item_count: number;
+                scope: components["schemas"]["Scope"];
+                title: string;
+            }[];
+            /** Format: uuid */
+            next_cursor?: string | null;
+        };
         Page_Organization: {
             items: {
                 /** Format: date-time */
@@ -369,6 +899,27 @@ export interface components {
                 slug: string;
                 /** Format: int64 */
                 talent_count: number;
+            }[];
+            /** Format: uuid */
+            next_cursor?: string | null;
+        };
+        Page_PronunciationItem: {
+            items: {
+                /** @description Phoneme category (e.g. "æ") or contrast pair (e.g. "i-ɪ"). */
+                category: string;
+                /** Format: date-time */
+                created_at: string;
+                definition?: string | null;
+                difficulty: components["schemas"]["Difficulty"];
+                /** Format: uuid */
+                id: string;
+                ipa: string;
+                kind: components["schemas"]["PronunciationKind"];
+                meaning?: string | null;
+                scope: components["schemas"]["Scope"];
+                text: string;
+                /** Format: date-time */
+                updated_at: string;
             }[];
             /** Format: uuid */
             next_cursor?: string | null;
@@ -396,6 +947,25 @@ export interface components {
             title: string;
             type: string;
         };
+        PronunciationItem: {
+            /** @description Phoneme category (e.g. "æ") or contrast pair (e.g. "i-ɪ"). */
+            category: string;
+            /** Format: date-time */
+            created_at: string;
+            definition?: string | null;
+            difficulty: components["schemas"]["Difficulty"];
+            /** Format: uuid */
+            id: string;
+            ipa: string;
+            kind: components["schemas"]["PronunciationKind"];
+            meaning?: string | null;
+            scope: components["schemas"]["Scope"];
+            text: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        /** @enum {string} */
+        PronunciationKind: "phoneme" | "word" | "sentence";
         Readiness: {
             ai: components["schemas"]["Check"];
             database: components["schemas"]["Check"];
@@ -405,6 +975,11 @@ export interface components {
         RefreshRequest: {
             /** @description Required for mobile clients; web clients use the `tt_refresh` cookie. */
             refresh_token?: string | null;
+        };
+        /** @description Body of `PUT …/order`. */
+        ReorderRequest: {
+            /** @description Every id of the list, in the new order. */
+            ids: string[];
         };
         /** @enum {string} */
         Role: "platform_admin" | "org_admin" | "talent";
@@ -417,6 +992,11 @@ export interface components {
              */
             row: number;
         };
+        /**
+         * @description Whether a row is global (platform-owned, read-only for organizations) or the caller's own.
+         * @enum {string}
+         */
+        Scope: "global" | "organization";
         TalentDetail: {
             active: boolean;
             /**
@@ -452,9 +1032,44 @@ export interface components {
             token_type: string;
             user: components["schemas"]["MeResponse"];
         };
+        /** @enum {string} */
+        TopicLevel: "beginner" | "intermediate" | "advanced";
+        /** @description Omitted fields stay unchanged; an empty `description` clears it. */
+        UpdateConversationTopic: {
+            description?: string | null;
+            level?: components["schemas"]["TopicLevel"] | null;
+            title?: string | null;
+        };
+        /** @description Omitted fields stay unchanged. */
+        UpdateExamItem: {
+            ipa?: string | null;
+            sentence?: string | null;
+        };
+        /** @description Omitted fields stay unchanged. */
+        UpdateExamSet: {
+            active?: boolean | null;
+            category?: string | null;
+            title?: string | null;
+        };
+        /** @description Omitted fields stay unchanged; an empty `position_tag` clears it. */
+        UpdateInterviewQuestion: {
+            active?: boolean | null;
+            position_tag?: string | null;
+            question?: string | null;
+        };
         UpdateOrganization: {
             name?: string | null;
             slug?: string | null;
+        };
+        /** @description Omitted fields stay unchanged; an empty `meaning`/`definition` clears it. */
+        UpdatePronunciationItem: {
+            category?: string | null;
+            definition?: string | null;
+            difficulty?: components["schemas"]["Difficulty"] | null;
+            ipa?: string | null;
+            kind?: components["schemas"]["PronunciationKind"] | null;
+            meaning?: string | null;
+            text?: string | null;
         };
         UpdateTalent: {
             email?: string | null;
@@ -614,6 +1229,893 @@ export interface operations {
                 };
             };
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_catalog_conversation_topics: {
+        parameters: {
+            query?: {
+                level?: components["schemas"]["TopicLevel"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationTopic"][];
+                };
+            };
+        };
+    };
+    list_catalog_exam_sets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamSet"][];
+                };
+            };
+        };
+    };
+    get_catalog_exam_set: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamSetDetail"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_catalog_pronunciation_items: {
+        parameters: {
+            query?: {
+                kind?: components["schemas"]["PronunciationKind"];
+                /** @description Exact category match. */
+                category?: string;
+                /** @description Id of the last item of the previous page (oldest first). */
+                cursor?: string;
+                /** @description 1–100, default 20. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_PronunciationItem"];
+                };
+            };
+        };
+    };
+    list_catalog_pronunciation_categories: {
+        parameters: {
+            query?: {
+                kind?: components["schemas"]["PronunciationKind"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategorySummary"][];
+                };
+            };
+        };
+    };
+    list_conversation_topics: {
+        parameters: {
+            query?: {
+                level?: components["schemas"]["TopicLevel"];
+                /** @description Org admins: narrow to `organization` or `global` (default both). */
+                scope?: components["schemas"]["Scope"];
+                /** @description Case-insensitive search in title and description. */
+                q?: string;
+                cursor?: string;
+                /** @description 1–100, default 20. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_ConversationTopic"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    create_conversation_topic: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateConversationTopic"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationTopic"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_conversation_topic: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationTopic"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_conversation_topic: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    update_conversation_topic: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateConversationTopic"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationTopic"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_exam_sets: {
+        parameters: {
+            query?: {
+                /** @description Case-insensitive search in title and category. */
+                q?: string;
+                /** @description Org admins: narrow to `organization` or `global` (default both). */
+                scope?: components["schemas"]["Scope"];
+                cursor?: string;
+                /** @description 1–100, default 20. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_ExamSet"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    create_exam_set: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateExamSet"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamSetDetail"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    download_exam_item_import_template: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": number[];
+                };
+            };
+        };
+    };
+    get_exam_set: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamSetDetail"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_exam_set: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    update_exam_set: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateExamSet"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamSetDetail"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    create_exam_item: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateExamItem"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamItem"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    import_exam_items: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** @description Field `file`: .xlsx atau .csv */
+        requestBody?: {
+            content: {
+                "multipart/form-data": unknown;
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportResult"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportReport"];
+                };
+            };
+        };
+    };
+    reorder_exam_items: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReorderRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamSetDetail"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_exam_item: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    update_exam_item: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateExamItem"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamItem"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_interview_questions: {
+        parameters: {
+            query?: {
+                /**
+                 * @description Org admins: `organization` (default, own list) or `global` (read-only global list).
+                 *     Platform admins always get the global list.
+                 */
+                scope?: components["schemas"]["Scope"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InterviewQuestion"][];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    create_interview_question: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateInterviewQuestion"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InterviewQuestion"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    import_interview_questions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Field `file`: .xlsx atau .csv */
+        requestBody?: {
+            content: {
+                "multipart/form-data": unknown;
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportResult"];
+                };
+            };
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportReport"];
+                };
+            };
+        };
+    };
+    download_interview_question_import_template: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": number[];
+                };
+            };
+        };
+    };
+    reorder_interview_questions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReorderRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InterviewQuestion"][];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_interview_question: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    update_interview_question: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateInterviewQuestion"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InterviewQuestion"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -817,6 +2319,247 @@ export interface operations {
                 };
             };
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_pronunciation_items: {
+        parameters: {
+            query?: {
+                kind?: components["schemas"]["PronunciationKind"];
+                /** @description Exact category match. */
+                category?: string;
+                /** @description Org admins: narrow to `organization` or `global` (default both). */
+                scope?: components["schemas"]["Scope"];
+                /** @description Case-insensitive search in text, IPA and meaning. */
+                q?: string;
+                cursor?: string;
+                /** @description 1–100, default 20. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_PronunciationItem"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    create_pronunciation_item: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePronunciationItem"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PronunciationItem"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    import_pronunciation_items: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Field `file`: .xlsx atau .csv */
+        requestBody?: {
+            content: {
+                "multipart/form-data": unknown;
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportResult"];
+                };
+            };
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportReport"];
+                };
+            };
+        };
+    };
+    download_pronunciation_import_template: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": number[];
+                };
+            };
+        };
+    };
+    get_pronunciation_item: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PronunciationItem"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_pronunciation_item: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    update_pronunciation_item: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePronunciationItem"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PronunciationItem"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
