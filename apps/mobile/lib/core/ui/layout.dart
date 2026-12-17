@@ -31,7 +31,8 @@ class MaxWidth extends StatelessWidget {
 }
 
 /// Lays [children] out in two columns from [kTwoPaneBreakpoint], else in one; rows keep the
-/// height of their tallest child.
+/// height of their tallest child. Very large text (scale > 1.5) always gets one column, so cards
+/// stay shorter than the screen.
 class ResponsiveColumns extends StatelessWidget {
   const ResponsiveColumns({super.key, required this.children, this.spacing = 16});
 
@@ -41,7 +42,8 @@ class ResponsiveColumns extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
-      if (box.maxWidth < kTwoPaneBreakpoint) {
+      final largeText = MediaQuery.textScalerOf(context).scale(10) > 15;
+      if (box.maxWidth < kTwoPaneBreakpoint || largeText) {
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: spacing, children: children);
       }
       return Column(

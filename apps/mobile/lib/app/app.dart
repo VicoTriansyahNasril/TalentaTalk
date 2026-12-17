@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../features/auth/data/auth_repository.dart';
 import '../features/auth/presentation/auth_bloc.dart';
+import '../features/exams/data/exam_repository.dart';
 import '../features/practice/data/audio_recorder.dart';
 import '../features/practice/data/practice_repository.dart';
 import '../features/practice/presentation/practice_item_page.dart';
@@ -17,12 +18,14 @@ class TalentaTalkApp extends StatefulWidget {
     required this.healthRepository,
     required this.authRepository,
     required this.practiceRepository,
+    required this.examRepository,
     this.recorderFactory = RecordAudioRecorder.new,
   });
 
   final HealthRepository healthRepository;
   final AuthRepository authRepository;
   final PracticeRepository practiceRepository;
+  final ExamRepository examRepository;
   final RecorderFactory recorderFactory;
 
   @override
@@ -45,6 +48,7 @@ class _TalentaTalkAppState extends State<TalentaTalkApp> {
     return MultiRepositoryProvider(
       providers: [
         RepositoryProvider.value(value: widget.practiceRepository),
+        RepositoryProvider.value(value: widget.examRepository),
         RepositoryProvider<RecorderFactory>.value(value: widget.recorderFactory),
       ],
       child: MultiBlocProvider(

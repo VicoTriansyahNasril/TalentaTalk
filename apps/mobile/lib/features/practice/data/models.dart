@@ -165,3 +165,13 @@ final class ItemUnavailable extends PracticeFailure {
 final class PracticeNetworkFailure extends PracticeFailure {
   const PracticeNetworkFailure() : super('Tidak dapat terhubung ke server. Periksa koneksi Anda.');
 }
+
+/// 409: the exam session was already finished (answers can no longer be recorded).
+final class SessionClosed extends PracticeFailure {
+  const SessionClosed() : super('Sesi ujian sudah selesai.');
+}
+
+/// 404 with an explanation (e.g. "Pre-test belum tersedia") or a generic "not found".
+final class NotAvailable extends PracticeFailure {
+  const NotAvailable([super.message = 'Data tidak ditemukan.']);
+}

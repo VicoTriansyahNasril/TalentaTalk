@@ -5,17 +5,20 @@ import 'core/auth/session.dart';
 import 'core/network/api_client.dart';
 import 'core/storage/token_storage.dart';
 import 'features/auth/data/auth_repository.dart';
+import 'features/exams/data/exam_repository.dart';
 import 'features/practice/data/practice_repository.dart';
 import 'features/system/data/health_repository.dart';
 
 void main() {
   final plain = createApiClient();
   final session = Session(authDio: plain, storage: TokenStorage());
+  final authed = createAuthedClient(session);
   runApp(
     TalentaTalkApp(
       healthRepository: HealthRepository(plain),
       authRepository: AuthRepository(authDio: plain, session: session),
-      practiceRepository: PracticeRepository(createAuthedClient(session)),
+      practiceRepository: PracticeRepository(authed),
+      examRepository: ExamRepository(authed),
     ),
   );
 }

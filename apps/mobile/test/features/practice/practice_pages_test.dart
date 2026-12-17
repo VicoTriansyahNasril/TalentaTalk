@@ -173,25 +173,32 @@ void main() {
       expect(score.right - card.left, lessThanOrEqualTo(960));
     });
 
-    testWidgets('home and category lists fit a small phone at large text', (tester) async {
-      await useDevice(tester, smallPhone);
+    forEachDeviceAndScale('home and category lists fit', (tester, device, scale) async {
+      await useDevice(tester, device);
       final adapter = RouteAdapter({
         'GET /v1/catalog/pronunciation/categories': (_) async => jsonBody(categoriesJson),
         'GET /v1/catalog/pronunciation': (_) async => jsonBody('{"items":[$itemJson],"next_cursor":"i1"}'),
       });
       final repo = PracticeRepository(dioWith(adapter));
-      await tester.pumpWidget(harness(const PracticeHomePage(), repository: repo, textScale: 2));
+      await tester.pumpWidget(harness(const PracticeHomePage(), repository: repo, textScale: scale));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
+      await tester.tap(find.text('Kata'));
+      await tester.pumpAndSettle();
+      expectWithinSafeArea(tester, find.text('θ'), device);
       await tester.pumpWidget(
         harness(
           const CategoryItemsPage(kind: PronunciationKind.word, category: 'θ'),
           repository: repo,
-          textScale: 2,
+          textScale: scale,
         ),
       );
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
+      final more = find.text('Muat lagi');
+      await tester.ensureVisible(more);
+      await tester.pumpAndSettle();
+      expectWithinSafeArea(tester, more, device);
     });
   });
 }

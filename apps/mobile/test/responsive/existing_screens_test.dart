@@ -10,10 +10,12 @@ import 'package:talentatalk_mobile/features/auth/data/auth_repository.dart';
 import 'package:talentatalk_mobile/features/auth/data/models.dart';
 import 'package:talentatalk_mobile/features/auth/presentation/auth_bloc.dart';
 import 'package:talentatalk_mobile/features/auth/presentation/login_page.dart';
+import 'package:talentatalk_mobile/features/exams/data/exam_repository.dart';
 import 'package:talentatalk_mobile/features/home/presentation/home_page.dart';
 import 'package:talentatalk_mobile/features/system/presentation/health_cubit.dart';
 
 import '../support/devices.dart';
+import '../features/exams/support.dart' show placementJson;
 import '../support/fakes.dart';
 
 class _MockAuth extends MockBloc<AuthEvent, AuthState> implements AuthBloc {}
@@ -35,12 +37,23 @@ Widget app(Widget home, double scale, {AuthBloc? auth, HealthCubit? health}) {
   if (health == null) {
     whenListen(healthCubit, const Stream<HealthState>.empty(), initialState: const HealthOnline('0.1.0-beta.12'));
   }
-  return MultiBlocProvider(
-    providers: [
-      BlocProvider<AuthBloc>.value(value: authBloc),
-      BlocProvider<HealthCubit>.value(value: healthCubit),
-    ],
-    child: MaterialApp(builder: textScaleBuilder(scale), home: home),
+  final exams = ExamRepository(
+    dioWith(
+      RouteAdapter({
+        'GET /v1/placement': (_) async =>
+            jsonBody(placementJson(status: 'completed', level: 'intermediate', score: 72)),
+      }),
+    ),
+  );
+  return RepositoryProvider.value(
+    value: exams,
+    child: MultiBlocProvider(
+      providers: [
+        BlocProvider<AuthBloc>.value(value: authBloc),
+        BlocProvider<HealthCubit>.value(value: healthCubit),
+      ],
+      child: MaterialApp(builder: textScaleBuilder(scale), home: home),
+    ),
   );
 }
 
@@ -109,8 +122,9 @@ void main() {
     forEachDeviceAndScale('fits with long names and keeps actions in the safe area', (tester, device, scale) async {
       await useDevice(tester, device);
       await tester.pumpWidget(app(const HomePage(), scale));
-      await tester.pump();
+      await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
+      expect(find.text('Level awal: Menengah'), findsOneWidget);
       final practice = find.text('Latihan pengucapan');
       await tester.ensureVisible(practice);
       await tester.pumpAndSettle();
@@ -121,7 +135,7 @@ void main() {
     testWidgets('content width is capped on wide screens', (tester) async {
       await useDevice(tester, (const Size(1366, 1024), EdgeInsets.zero));
       await tester.pumpWidget(app(const HomePage(), 1));
-      await tester.pump();
+      await tester.pumpAndSettle();
       final greeting = tester.getRect(find.byKey(const Key('home-content')));
       expect(greeting.width, lessThanOrEqualTo(960));
     });
