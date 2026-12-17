@@ -18,6 +18,8 @@ fn test_config() -> Config {
         cookie_secure: true,
         trust_proxy: false,
         redis_namespace: "tt".into(),
+        job_runner_enabled: false,
+        job_concurrency: 1,
     }
 }
 

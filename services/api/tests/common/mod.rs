@@ -122,6 +122,8 @@ pub async fn setup() -> Option<TestCtx> {
         cookie_secure: true,
         trust_proxy: false,
         redis_namespace: db_name.clone(),
+        job_runner_enabled: false,
+        job_concurrency: 4,
     };
     let state = AppState::with_pool(&config, app.clone()).unwrap();
     let router = router(state.clone(), &config)

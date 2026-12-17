@@ -7,6 +7,7 @@
 
 pub mod attempts;
 pub mod audio_store;
+pub mod score_job;
 
 use axum::Router;
 

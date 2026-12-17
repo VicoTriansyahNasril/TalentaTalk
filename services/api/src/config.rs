@@ -25,6 +25,10 @@ pub struct Config {
     pub trust_proxy: bool,
     /// Prefix for Redis keys (rate limits, caches); lets environments share one Redis.
     pub redis_namespace: String,
+    /// Run the scoring job runner in this process (`JOB_RUNNER_ENABLED`, default true).
+    pub job_runner_enabled: bool,
+    /// Jobs processed concurrently by the runner (`JOB_CONCURRENCY`, default 4).
+    pub job_concurrency: usize,
 }
 
 impl Config {
@@ -48,6 +52,10 @@ impl Config {
             cookie_secure: var_or("COOKIE_SECURE", "true") == "true",
             trust_proxy: var_or("TRUST_PROXY", "false") == "true",
             redis_namespace: var_or("REDIS_NAMESPACE", "tt"),
+            job_runner_enabled: var_or("JOB_RUNNER_ENABLED", "true") == "true",
+            job_concurrency: var_or("JOB_CONCURRENCY", "4")
+                .parse()
+                .context("JOB_CONCURRENCY must be a number")?,
         })
     }
 }

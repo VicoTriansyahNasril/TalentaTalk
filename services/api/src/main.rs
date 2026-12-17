@@ -62,12 +62,20 @@ async fn main() -> Result<()> {
         run_migrations(&config, &state).await;
     }
 
+    let runner = config
+        .job_runner_enabled
+        .then(|| talentatalk_api::jobs::spawn(state.clone(), config.job_concurrency));
+
     let listener = TcpListener::bind(config.addr).await?;
     tracing::info!(addr = %config.addr, "talentatalk-api listening");
     let app = router(state, &config).into_make_service_with_connect_info::<SocketAddr>();
     axum::serve(listener, app)
         .with_graceful_shutdown(shutdown_signal())
         .await?;
+    // In-flight jobs are abandoned; their leases expire and another runner picks them up.
+    if let Some(runner) = runner {
+        runner.abort();
+    }
     tracing::info!("shut down cleanly");
     Ok(())
 }

@@ -5,6 +5,7 @@ pub mod catalog;
 pub mod config;
 pub mod db;
 pub mod error;
+pub mod jobs;
 pub mod materials;
 pub mod openapi;
 pub mod orgs;
