@@ -597,7 +597,11 @@ async fn conversation_rls_isolation() {
     seed_conversation(&ctx, b, t3).await;
 
     let mut tx = as_user(&ctx, a, t1).await;
-    for table in ["conversation_sessions", "conversation_turns", "conversation_audio"] {
+    for table in [
+        "conversation_sessions",
+        "conversation_turns",
+        "conversation_audio",
+    ] {
         let n: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT count(*) FROM {table}")))
             .fetch_one(&mut *tx)
             .await

@@ -58,6 +58,9 @@ pub enum ScoreError {
     Transient(String),
 }
 
+/// Errors of every AI call (scoring, transcription, replies, summaries) share this shape.
+pub type AiError = ScoreError;
+
 pub trait Scorer: Send + Sync {
     fn score(&self, input: ScoreInput) -> BoxFuture<'_, Result<ScoreResult, ScoreError>>;
 }
@@ -96,7 +99,7 @@ impl Scorer for GrpcScorer {
     }
 }
 
-fn map_status(status: tonic::Status) -> ScoreError {
+pub(crate) fn map_status(status: tonic::Status) -> ScoreError {
     let message = format!("{:?}: {}", status.code(), status.message());
     match status.code() {
         Code::Unavailable => ScoreError::Unavailable(message),

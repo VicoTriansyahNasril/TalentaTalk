@@ -8,6 +8,7 @@ use tonic::transport::{Channel, Endpoint};
 use crate::{
     auth::jwt::JwtKeys,
     config::Config,
+    conversation::ai::{ConversationAi, GrpcConversationAi},
     scoring::{GrpcScorer, Scorer},
 };
 
@@ -20,6 +21,8 @@ pub struct AppState {
     pub ai: Channel,
     /// Pronunciation scoring (gRPC to the AI service; replaced by fakes in tests).
     pub scorer: Arc<dyn Scorer>,
+    /// Transcription, replies and summaries (gRPC; replaced by fakes in tests).
+    pub conversation_ai: Arc<dyn ConversationAi>,
     /// Wakes the job runner when a job is queued (it also polls every second).
     pub jobs_wake: Arc<Notify>,
     pub jwt: Arc<JwtKeys>,
@@ -48,11 +51,13 @@ impl AppState {
             .connect_lazy();
         let jwt = JwtKeys::from_pem(&config.jwt_private_key_pem, &config.jwt_public_key_pem)?;
         let scorer = Arc::new(GrpcScorer::new(ai.clone(), GrpcScorer::DEFAULT_TIMEOUT));
+        let conversation_ai = Arc::new(GrpcConversationAi::new(ai.clone()));
         Ok(Self {
             db,
             redis,
             ai,
             scorer,
+            conversation_ai,
             jobs_wake: Arc::new(Notify::new()),
             jwt: Arc::new(jwt),
             config: Arc::new(config.clone()),
@@ -62,6 +67,12 @@ impl AppState {
     /// Same state with another scorer (tests).
     pub fn with_scorer(mut self, scorer: Arc<dyn Scorer>) -> Self {
         self.scorer = scorer;
+        self
+    }
+
+    /// Same state with another conversation AI (tests).
+    pub fn with_conversation_ai(mut self, ai: Arc<dyn ConversationAi>) -> Self {
+        self.conversation_ai = ai;
         self
     }
 }

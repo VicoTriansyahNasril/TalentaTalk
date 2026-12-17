@@ -4,6 +4,7 @@ pub mod audio;
 pub mod auth;
 pub mod catalog;
 pub mod config;
+pub mod conversation;
 pub mod db;
 pub mod error;
 pub mod jobs;
