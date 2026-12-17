@@ -1,4 +1,5 @@
 pub mod ai;
+pub mod assessment;
 pub mod audio;
 pub mod auth;
 pub mod catalog;
@@ -55,7 +56,8 @@ pub fn router(state: AppState, config: &Config) -> Router {
         .merge(talents::router())
         .merge(materials::router())
         .merge(catalog::router())
-        .merge(practice::router());
+        .merge(practice::router())
+        .merge(assessment::router());
 
     let cors = CorsLayer::new()
         .allow_origin(AllowOrigin::list(origins))

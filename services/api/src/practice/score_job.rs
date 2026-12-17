@@ -1,5 +1,6 @@
 //! Job handler `pronunciation.score`: load the attempt and its audio, call the scorer, store the
-//! result. Runs as the attempt's owner (RLS-scoped to the job's organization and user).
+//! result, then finalizes the exam session the attempt answers (if any). Runs as the attempt's
+//! owner (RLS-scoped to the job's organization and user).
 
 use anyhow::{Context, anyhow};
 use serde::Deserialize;
@@ -8,7 +9,7 @@ use uuid::Uuid;
 
 use super::{attempts::AttemptStatus, audio_store};
 use crate::{
-    db,
+    assessment, db,
     jobs::{self, ClaimedJob, Decision},
     scoring::ScoreInput,
     state::AppState,
@@ -84,6 +85,7 @@ pub async fn process(state: &AppState, job: &ClaimedJob) -> anyhow::Result<()> {
             .bind(&result.model_version)
             .execute(&mut *tx)
             .await?;
+            assessment::finalize_for_attempt(&mut tx, payload.attempt_id).await?;
             jobs::complete(&mut tx, job.id).await?;
         }
         Err(err) => {
@@ -109,6 +111,7 @@ pub async fn process(state: &AppState, job: &ClaimedJob) -> anyhow::Result<()> {
                     .bind(code)
                     .execute(&mut *tx)
                     .await?;
+                    assessment::finalize_for_attempt(&mut tx, payload.attempt_id).await?;
                     jobs::fail(&mut tx, job.id, &message).await?;
                 }
             }

@@ -17,7 +17,7 @@ use uuid::Uuid;
 
 use super::audio_store;
 use crate::{
-    audio::{self, MAX_AUDIO_BYTES, WAV_MIME},
+    audio::{self, MAX_AUDIO_BYTES, WAV_MIME, WavInfo},
     auth::{extract::AuthUser, jwt::Role, rate_limit},
     db::{self, Tx},
     error::{ApiError, FieldError},
@@ -149,12 +149,108 @@ pub async fn find(tx: &mut Tx, id: Uuid, user: Uuid) -> Result<Option<Attempt>, 
     Ok(row.map(Attempt::from))
 }
 
+/// The caller's own attempts with these ids (any order).
+pub(crate) async fn find_many(tx: &mut Tx, ids: &[Uuid], user: Uuid) -> Result<Vec<Attempt>, sqlx::Error> {
+    if ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    let rows: Vec<AttemptRow> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "SELECT {COLUMNS} FROM pronunciation_attempts WHERE id = ANY($1) AND user_id = $2"
+    )))
+    .bind(ids)
+    .bind(user)
+    .fetch_all(&mut **tx)
+    .await?;
+    Ok(rows.into_iter().map(Attempt::from).collect())
+}
+
 /// Practising needs an organization (talents and org admins); platform admins have none.
-fn practising_org(auth: &AuthUser) -> Result<Uuid, ApiError> {
+pub(crate) fn practising_org(auth: &AuthUser) -> Result<Uuid, ApiError> {
     match (auth.role, auth.org_id) {
         (Role::Talent | Role::OrgAdmin, Some(org)) => Ok(org),
         _ => Err(ApiError::Forbidden),
     }
+}
+
+/// Where an attempt comes from: free practice or an exam answer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Origin {
+    Practice,
+    Exam,
+}
+
+impl Origin {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Practice => "practice",
+            Self::Exam => "exam",
+        }
+    }
+}
+
+/// What is being pronounced (snapshotted into the attempt).
+pub(crate) struct Target<'a> {
+    pub item_id: Option<Uuid>,
+    pub kind: PronunciationKind,
+    pub text: &'a str,
+    pub ipa: &'a str,
+    pub origin: Origin,
+}
+
+/// Checks the uploaded WAV; pushes a field error for `audio` when missing or invalid.
+pub(crate) fn validate_audio(
+    audio: Option<Vec<u8>>,
+    errors: &mut Vec<FieldError>,
+) -> Option<(WavInfo, Vec<u8>)> {
+    match audio {
+        None => {
+            errors.push(FieldError::new("audio", "Rekaman wajib diunggah"));
+            None
+        }
+        Some(bytes) => match audio::inspect_wav(&bytes) {
+            Ok(info) => Some((info, bytes)),
+            Err(err) => {
+                errors.push(FieldError::new("audio", err.message()));
+                None
+            }
+        },
+    }
+}
+
+/// Inserts a queued attempt, its audio and its scoring job in the caller's transaction.
+/// The caller commits and then wakes the runner (`state.jobs_wake`).
+pub(crate) async fn enqueue(
+    tx: &mut Tx,
+    org: Uuid,
+    user: Uuid,
+    target: &Target<'_>,
+    info: &WavInfo,
+    audio: &[u8],
+) -> Result<Attempt, sqlx::Error> {
+    let row: AttemptRow = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "INSERT INTO pronunciation_attempts
+           (organization_id, user_id, item_id, kind, target_text, target_ipa, duration_ms, origin)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+         RETURNING {COLUMNS}"
+    )))
+    .bind(org)
+    .bind(user)
+    .bind(target.item_id)
+    .bind(target.kind)
+    .bind(target.text)
+    .bind(target.ipa)
+    .bind(i32::try_from(info.duration_ms).unwrap_or(i32::MAX))
+    .bind(target.origin.as_str())
+    .fetch_one(&mut **tx)
+    .await?;
+    audio_store::put(tx, row.id, org, user, WAV_MIME, audio).await?;
+    sqlx::query("INSERT INTO jobs (organization_id, kind, payload) VALUES ($1, $2, $3)")
+        .bind(org)
+        .bind(SCORE_JOB)
+        .bind(json!({ "attempt_id": row.id, "user_id": user }))
+        .execute(&mut **tx)
+        .await?;
+    Ok(row.into())
 }
 
 #[derive(ToSchema)]
@@ -209,18 +305,8 @@ pub async fn submit(
             None
         }
     };
-    let info = match audio.as_deref().map(audio::inspect_wav) {
-        Some(Ok(info)) => Some(info),
-        Some(Err(err)) => {
-            errors.push(FieldError::new("audio", err.message()));
-            None
-        }
-        None => {
-            errors.push(FieldError::new("audio", "Rekaman wajib diunggah"));
-            None
-        }
-    };
-    let (Some(item_id), Some(info), Some(audio), true) = (item_id, info, audio, errors.is_empty()) else {
+    let audio = validate_audio(audio, &mut errors);
+    let (Some(item_id), Some((info, audio)), true) = (item_id, audio, errors.is_empty()) else {
         return Err(ApiError::Validation(errors));
     };
 
@@ -235,35 +321,30 @@ pub async fn submit(
     .await?
     .ok_or(ApiError::NotFound)?;
 
-    let row: AttemptRow = sqlx::query_as(sqlx::AssertSqlSafe(format!(
-        "INSERT INTO pronunciation_attempts
-           (organization_id, user_id, item_id, kind, target_text, target_ipa, duration_ms)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)
-         RETURNING {COLUMNS}"
-    )))
-    .bind(org)
-    .bind(auth.user_id)
-    .bind(item_id)
-    .bind(item.0)
-    .bind(&item.1)
-    .bind(&item.2)
-    .bind(i32::try_from(info.duration_ms).unwrap_or(i32::MAX))
-    .fetch_one(&mut *tx)
+    let attempt = enqueue(
+        &mut tx,
+        org,
+        auth.user_id,
+        &Target {
+            item_id: Some(item_id),
+            kind: item.0,
+            text: &item.1,
+            ipa: &item.2,
+            origin: Origin::Practice,
+        },
+        &info,
+        &audio,
+    )
     .await?;
-    audio_store::put(&mut tx, row.id, org, auth.user_id, WAV_MIME, &audio).await?;
-    sqlx::query("INSERT INTO jobs (organization_id, kind, payload) VALUES ($1, $2, $3)")
-        .bind(org)
-        .bind(SCORE_JOB)
-        .bind(json!({ "attempt_id": row.id, "user_id": auth.user_id }))
-        .execute(&mut *tx)
-        .await?;
     tx.commit().await?;
     state.jobs_wake.notify_one();
-    Ok((StatusCode::ACCEPTED, Json(row.into())))
+    Ok((StatusCode::ACCEPTED, Json(attempt)))
 }
 
 /// Reads `item_id` and `audio`; a body over the limit is 413.
-async fn read_form(mut multipart: Multipart) -> Result<(Option<String>, Option<Vec<u8>>), ApiError> {
+pub(crate) async fn read_form(
+    mut multipart: Multipart,
+) -> Result<(Option<String>, Option<Vec<u8>>), ApiError> {
     let mut item_id = None;
     let mut audio = None;
     while let Some(mut field) = multipart
@@ -307,7 +388,7 @@ pub struct AttemptQuery {
     pub limit: Option<i64>,
 }
 
-/// The caller's own attempts, newest first.
+/// The caller's own practice attempts, newest first (exam answers are listed per session).
 #[utoipa::path(
     operation_id = "list_pronunciation_attempts",
     get, path = "/v1/pronunciation/attempts", tag = "practice", security(("bearer" = [])),
@@ -324,7 +405,7 @@ pub async fn list(
     let mut tx = db::scoped(&state.db, &auth).await?;
     let rows: Vec<AttemptRow> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT {COLUMNS} FROM pronunciation_attempts
-         WHERE user_id = $1
+         WHERE user_id = $1 AND origin = 'practice'
            AND ($2::uuid IS NULL OR item_id = $2)
            AND ($3::uuid IS NULL OR id < $3)
          ORDER BY id DESC LIMIT $4"

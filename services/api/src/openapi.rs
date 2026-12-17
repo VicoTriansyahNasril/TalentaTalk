@@ -4,6 +4,7 @@ use utoipa::{
 };
 
 use crate::{
+    assessment::{self, result, sessions},
     auth::{jwt::Role, routes as auth},
     catalog,
     error::{FieldError, Problem},
@@ -76,6 +77,11 @@ use crate::{
         attempts::list,
         attempts::detail,
         attempts::download_audio,
+        sessions::start,
+        sessions::list,
+        sessions::detail,
+        sessions::answer,
+        sessions::finish,
     ),
     components(schemas(
         health::Health,
@@ -130,6 +136,16 @@ use crate::{
         attempts::SubmitAttemptForm,
         scoring::PhonemeScore,
         scoring::PhonemeStatus,
+        assessment::ExamPurpose,
+        assessment::SessionStatus,
+        result::AnswerOutcome,
+        result::WeakPhoneme,
+        sessions::ExamSessionSummary,
+        sessions::ExamSession,
+        sessions::ExamAnswer,
+        sessions::ExamResult,
+        sessions::StartExam,
+        sessions::AnswerForm,
     )),
     modifiers(&BearerAuth),
     tags(
@@ -140,6 +156,7 @@ use crate::{
         (name = "materials", description = "Kelola materi: pengucapan, ujian, topik, wawancara"),
         (name = "catalog", description = "Katalog materi (baca saja) untuk talenta"),
         (name = "practice", description = "Latihan pengucapan: unggah rekaman dan hasil penilaian"),
+        (name = "exams", description = "Ujian pengucapan dan pre-test: sesi, jawaban, hasil, riwayat"),
     )
 )]
 pub struct ApiDoc;

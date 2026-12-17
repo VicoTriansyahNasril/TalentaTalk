@@ -464,3 +464,68 @@ impl TestCtx {
             .unwrap()
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Exam and placement helpers (M4).
+
+impl TestCtx {
+    /// Creates an exam set with these (sentence, ipa) items as `auth` (an admin); returns its id.
+    pub async fn exam_set(&self, auth: &str, category: &str, title: &str, items: &[(&str, &str)]) -> String {
+        let (status, body) = self
+            .call(
+                Method::POST,
+                "/v1/exam-sets",
+                auth,
+                Some(serde_json::json!({"category": category, "title": title})),
+            )
+            .await;
+        assert_eq!(status, StatusCode::CREATED, "{body}");
+        let id = body["id"].as_str().unwrap().to_owned();
+        for (sentence, ipa) in items {
+            let (status, body) = self
+                .call(
+                    Method::POST,
+                    &format!("/v1/exam-sets/{id}/items"),
+                    auth,
+                    Some(serde_json::json!({"sentence": sentence, "ipa": ipa})),
+                )
+                .await;
+            assert_eq!(status, StatusCode::CREATED, "{body}");
+        }
+        id
+    }
+
+    /// `POST /v1/exam-sessions/{session}/answers/{position}` with an optional audio part.
+    pub async fn answer(
+        &self,
+        auth: &str,
+        session: &str,
+        position: i32,
+        audio: Option<&[u8]>,
+    ) -> (StatusCode, Value) {
+        let req = Request::builder()
+            .method(Method::POST)
+            .uri(format!("/v1/exam-sessions/{session}/answers/{position}"))
+            .header("authorization", auth)
+            .header(
+                "content-type",
+                format!("multipart/form-data; boundary={BOUNDARY}"),
+            )
+            .body(Body::from(practice_multipart(None, audio)))
+            .unwrap();
+        let (status, _, body) = self.send(req).await;
+        (status, body)
+    }
+
+    /// Runs the job runner until the queue is empty (due jobs only).
+    pub async fn drain_jobs(&self) -> usize {
+        let mut total = 0;
+        loop {
+            let n = talentatalk_api::jobs::run_once(&self.state, 10).await.unwrap();
+            if n == 0 {
+                return total;
+            }
+            total += n;
+        }
+    }
+}
