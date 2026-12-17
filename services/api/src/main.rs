@@ -50,6 +50,22 @@ async fn main() -> Result<()> {
         );
         return Ok(());
     }
+    // `talentatalk-api seed-default-placement` adds the global "Pre-test Bawaan" set when no
+    // global placement set exists.
+    if args.get(1).map(String::as_str) == Some("seed-default-placement") {
+        let url = std::env::var("DATABASE_URL").context("DATABASE_URL is required")?;
+        let pool = sqlx::PgPool::connect(&url).await?;
+        let created = talentatalk_api::assessment::default_set::seed(&pool).await?;
+        println!(
+            "{}",
+            if created.is_some() {
+                "default placement set created"
+            } else {
+                "a global placement set already exists"
+            }
+        );
+        return Ok(());
+    }
     tracing_subscriber::registry()
         .with(EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()))
         .with(fmt::layer().json().flatten_event(true))

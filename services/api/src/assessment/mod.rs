@@ -9,6 +9,7 @@
 //! Sessions belong to one user in one organization; RLS admits only that user and every query
 //! also filters `user_id`. Another user's session is a 404.
 
+pub mod default_set;
 pub mod placement;
 pub mod result;
 pub mod sessions;
