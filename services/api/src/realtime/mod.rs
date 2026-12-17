@@ -22,7 +22,9 @@ pub struct Publisher {
 }
 
 impl Publisher {
-    async fn connection(&self, client: &redis::Client) -> redis::RedisResult<ConnectionManager> {
+    /// The process-wide Redis connection (multiplexed, reconnecting), opened on first use.
+    /// Also used by the rate limiters: a new connection per request does not hold up under load.
+    pub(crate) async fn connection(&self, client: &redis::Client) -> redis::RedisResult<ConnectionManager> {
         self.conn
             .get_or_try_init(|| ConnectionManager::new(client.clone()))
             .await

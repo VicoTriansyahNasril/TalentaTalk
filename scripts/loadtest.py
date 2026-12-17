@@ -36,6 +36,7 @@ import uuid
 import wave
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
 
 # Weighted mix of talent actions (kind, weight).
 MIX = [("catalog", 4), ("progress", 2), ("history", 2), ("submit", 1)]
@@ -140,14 +141,14 @@ def percentile(values: list[float], p: float) -> float:
 def setup(args: argparse.Namespace) -> tuple[list[tuple[str, str]], str]:
     admin = Client(args.base_url)
     admin.login(args.admin_email, os.environ.get("LOADTEST_ADMIN_PASSWORD", ""))
+    run = uuid.uuid4().hex[:8]
     status, item, _ = admin.json(
         "POST",
         "/v1/pronunciation-items",
-        {"kind": "word", "category": "th", "text": "think", "ipa": "\u03b8\u026a\u014bk"},
+        {"kind": "word", "category": "th", "text": f"think {run}", "ipa": "\u03b8\u026a\u014bk"},
     )
     if status != 201:
         raise SystemExit(f"creating the practice item failed: HTTP {status} {item}")
-    run = uuid.uuid4().hex[:8]
     talents = []
     for i in range(args.talents):
         email = f"loadtest-{run}-{i}@loadtest.test"
@@ -187,7 +188,8 @@ def worker(args, talent: tuple[str, str], item_id: str, audio: bytes, stats: Sta
 
 
 def wait_for_scores(stats: Stats, timeout: float) -> tuple[list[float], int]:
-    """Polls every submitted attempt; returns seconds from submission to `done`/`failed`."""
+    """Polls every submitted attempt until it is `done`/`failed`; returns the server-side
+    queue + scoring time (`scored_at - created_at`, or the time until it was seen finished)."""
     pending = {aid: (client, sent) for client, aid, sent in stats.attempts}
     finished: list[float] = []
     end = time.monotonic() + timeout
@@ -195,7 +197,12 @@ def wait_for_scores(stats: Stats, timeout: float) -> tuple[list[float], int]:
         for aid, (client, sent) in list(pending.items()):
             status, body, _ = client.json("GET", f"/v1/pronunciation/attempts/{aid}")
             if status == 200 and body and body["status"] in ("done", "failed"):
-                finished.append(time.monotonic() - sent)
+                if body.get("scored_at"):
+                    created = datetime.fromisoformat(body["created_at"].replace("Z", "+00:00"))
+                    scored = datetime.fromisoformat(body["scored_at"].replace("Z", "+00:00"))
+                    finished.append((scored - created).total_seconds())
+                else:
+                    finished.append(time.monotonic() - sent)
                 del pending[aid]
         time.sleep(0.5)
     return finished, len(pending)

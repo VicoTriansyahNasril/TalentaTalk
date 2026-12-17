@@ -359,3 +359,18 @@ async fn platform_admin_logs_in_without_organization() {
     assert!(body["user"]["organization"].is_null());
     ctx.cleanup().await;
 }
+
+#[tokio::test]
+async fn rate_limiter_counts_concurrent_hits_on_one_connection() {
+    let Some(ctx) = common::setup().await else { return };
+    let hits = (0..300).map(|_| talentatalk_api::auth::rate_limit::hit(&ctx.state, "burst", "u", 300, 60));
+    let results = futures::future::join_all(hits).await;
+    assert!(results.iter().all(Result::is_ok));
+    // The 301st is refused: no hit was lost (a lost hit would mean the limiter failed open).
+    assert!(
+        talentatalk_api::auth::rate_limit::hit(&ctx.state, "burst", "u", 300, 60)
+            .await
+            .is_err()
+    );
+    ctx.cleanup().await;
+}

@@ -15,7 +15,7 @@ fn key(state: &AppState, ip: &str, email: &str) -> String {
 pub async fn check(state: &AppState, ip: &str, email: &str) -> Result<(), ApiError> {
     let key = key(state, ip, email);
     let result: redis::RedisResult<(Option<u64>, i64)> = async {
-        let mut conn = state.redis.get_multiplexed_async_connection().await?;
+        let mut conn = state.publisher.connection(&state.redis).await?;
         let count: Option<u64> = conn.get(&key).await?;
         let ttl: i64 = conn.ttl(&key).await?;
         Ok((count, ttl))
@@ -36,7 +36,7 @@ pub async fn check(state: &AppState, ip: &str, email: &str) -> Result<(), ApiErr
 pub async fn record_failure(state: &AppState, ip: &str, email: &str) {
     let key = key(state, ip, email);
     let result: redis::RedisResult<()> = async {
-        let mut conn = state.redis.get_multiplexed_async_connection().await?;
+        let mut conn = state.publisher.connection(&state.redis).await?;
         let count: u64 = conn.incr(&key, 1).await?;
         if count == 1 {
             let _: () = conn.expire(&key, WINDOW_SECS as i64).await?;
@@ -51,7 +51,7 @@ pub async fn record_failure(state: &AppState, ip: &str, email: &str) {
 
 pub async fn reset(state: &AppState, ip: &str, email: &str) {
     let key = key(state, ip, email);
-    if let Ok(mut conn) = state.redis.get_multiplexed_async_connection().await {
+    if let Ok(mut conn) = state.publisher.connection(&state.redis).await {
         let _: redis::RedisResult<()> = conn.del(&key).await;
     }
 }
@@ -67,7 +67,7 @@ pub async fn hit(
 ) -> Result<(), ApiError> {
     let key = format!("{}:rl:{bucket}:{subject}", state.config.redis_namespace);
     let result: redis::RedisResult<(u64, i64)> = async {
-        let mut conn = state.redis.get_multiplexed_async_connection().await?;
+        let mut conn = state.publisher.connection(&state.redis).await?;
         let count: u64 = conn.incr(&key, 1).await?;
         if count == 1 {
             let _: () = conn.expire(&key, window_secs as i64).await?;
@@ -94,7 +94,7 @@ pub async fn hit(
 pub async fn blocked(state: &AppState, bucket: &str, subject: &str, max: u64) -> Result<(), ApiError> {
     let key = format!("{}:rl:{bucket}:{subject}", state.config.redis_namespace);
     let result: redis::RedisResult<(Option<u64>, i64)> = async {
-        let mut conn = state.redis.get_multiplexed_async_connection().await?;
+        let mut conn = state.publisher.connection(&state.redis).await?;
         let count: Option<u64> = conn.get(&key).await?;
         let ttl: i64 = conn.ttl(&key).await?;
         Ok((count, ttl))
@@ -115,7 +115,7 @@ pub async fn blocked(state: &AppState, bucket: &str, subject: &str, max: u64) ->
 pub async fn record(state: &AppState, bucket: &str, subject: &str, window_secs: u64) {
     let key = format!("{}:rl:{bucket}:{subject}", state.config.redis_namespace);
     let result: redis::RedisResult<()> = async {
-        let mut conn = state.redis.get_multiplexed_async_connection().await?;
+        let mut conn = state.publisher.connection(&state.redis).await?;
         let count: u64 = conn.incr(&key, 1).await?;
         if count == 1 {
             let _: () = conn.expire(&key, window_secs as i64).await?;
