@@ -1,7 +1,11 @@
+import AssignmentIcon from '@mui/icons-material/Assignment'
 import DashboardIcon from '@mui/icons-material/Dashboard'
+import ForumIcon from '@mui/icons-material/Forum'
 import GroupsIcon from '@mui/icons-material/Groups'
 import LogoutIcon from '@mui/icons-material/Logout'
 import PeopleIcon from '@mui/icons-material/People'
+import QuestionAnswerIcon from '@mui/icons-material/QuestionAnswer'
+import RecordVoiceOverIcon from '@mui/icons-material/RecordVoiceOver'
 import AppBar from '@mui/material/AppBar'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
@@ -21,10 +25,16 @@ import { HealthIndicator } from '../features/system/HealthIndicator'
 
 const DRAWER_WIDTH = 232
 
+const ADMINS: Role[] = ['org_admin', 'platform_admin']
+
 const NAV: { to: string; label: string; icon: ReactNode; roles?: Role[] }[] = [
   { to: '/', label: 'Dashboard', icon: <DashboardIcon /> },
   { to: '/talents', label: 'Talenta', icon: <PeopleIcon />, roles: ['org_admin'] },
   { to: '/organizations', label: 'Organisasi', icon: <GroupsIcon />, roles: ['platform_admin'] },
+  { to: '/materials/pronunciation', label: 'Materi Pengucapan', icon: <RecordVoiceOverIcon />, roles: ADMINS },
+  { to: '/materials/exam-sets', label: 'Set Ujian', icon: <AssignmentIcon />, roles: ADMINS },
+  { to: '/materials/topics', label: 'Topik Percakapan', icon: <ForumIcon />, roles: ADMINS },
+  { to: '/materials/interview-questions', label: 'Pertanyaan Wawancara', icon: <QuestionAnswerIcon />, roles: ADMINS },
 ]
 
 export function Layout() {

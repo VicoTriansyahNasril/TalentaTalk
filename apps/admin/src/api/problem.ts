@@ -21,11 +21,15 @@ export function unwrap<T>(result: { data?: T; error?: unknown; response: Respons
   return result.data
 }
 
-/** Maps 422 field errors (and 409 duplicate email) onto react-hook-form fields. */
-export function applyFieldErrors<T extends FieldValues>(err: unknown, setError: UseFormSetError<T>): string | null {
+/** Maps 422 field errors (and a 409 duplicate onto `conflictField`) onto react-hook-form fields. */
+export function applyFieldErrors<T extends FieldValues>(
+  err: unknown,
+  setError: UseFormSetError<T>,
+  conflictField = 'email',
+): string | null {
   if (!(err instanceof ApiProblem)) return 'Terjadi kesalahan. Coba lagi.'
   if (err.status === 409) {
-    setError('email' as Path<T>, { message: err.problem.detail ?? 'Sudah terdaftar' })
+    setError(conflictField as Path<T>, { message: err.problem.detail ?? 'Sudah terdaftar' })
     return null
   }
   if (err.status === 422 && err.problem.errors?.length) {

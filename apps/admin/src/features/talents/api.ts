@@ -2,10 +2,10 @@ import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-q
 import { api } from '../../api/client'
 import { ApiProblem, unwrap } from '../../api/problem'
 import type { components } from '../../api/schema'
+import { importBody, importOutcome, saveBlob } from '../../api/upload'
 
 export type TalentSummary = components['schemas']['TalentSummary']
 export type TalentDetail = components['schemas']['TalentDetail']
-export type RowError = components['schemas']['RowError']
 
 const KEY = ['talents'] as const
 
@@ -58,25 +58,10 @@ export function useSetTalentActive() {
   })
 }
 
-export type ImportOutcome = { ok: true; created: number } | { ok: false; errors: RowError[] }
-
 export function useImportTalents() {
   const invalidate = useInvalidate()
   return useMutation({
-    mutationFn: async (file: File): Promise<ImportOutcome> => {
-      const form = new FormData()
-      form.append('file', file)
-      const { data, error, response } = await api.POST('/v1/talents/import', {
-        body: form as never,
-        bodySerializer: (body) => body as FormData,
-      })
-      if (data) return { ok: true, created: data.created }
-      if (response.status === 422 && error && 'errors' in error) {
-        return { ok: false, errors: (error as { errors: RowError[] }).errors }
-      }
-      if (response.status === 413) throw new ApiProblem(413, { detail: 'Berkas terlalu besar (maksimal 5 MB).' })
-      throw new ApiProblem(response.status, error as never)
-    },
+    mutationFn: async (file: File) => importOutcome(await api.POST('/v1/talents/import', importBody(file))),
     onSuccess: (outcome) => {
       if (outcome.ok) void invalidate()
     },
@@ -85,11 +70,5 @@ export function useImportTalents() {
 
 export async function downloadTemplate() {
   const { data, response } = await api.GET('/v1/talents/import/template', { parseAs: 'blob' })
-  if (!data) throw new ApiProblem(response.status, undefined)
-  const url = URL.createObjectURL(data as Blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = 'template-impor-talenta.xlsx'
-  a.click()
-  URL.revokeObjectURL(url)
+  saveBlob(data, response, 'template-impor-talenta.xlsx')
 }
