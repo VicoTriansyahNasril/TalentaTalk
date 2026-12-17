@@ -57,9 +57,9 @@ use crate::{
         talents::routes::TalentDetail,
         talents::routes::CreateTalent,
         talents::routes::UpdateTalent,
-        talents::import::ImportResult,
-        talents::import::ImportReport,
-        talents::import::RowError,
+        crate::sheet::ImportResult,
+        crate::sheet::ImportReport,
+        crate::sheet::RowError,
     )),
     modifiers(&BearerAuth),
     tags(
