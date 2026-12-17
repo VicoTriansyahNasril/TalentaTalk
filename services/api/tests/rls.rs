@@ -1,6 +1,6 @@
 mod common;
 
-use sqlx::Row;
+use sqlx::{Acquire, Row};
 
 #[tokio::test]
 async fn app_role_sees_only_its_org() {
@@ -278,5 +278,148 @@ async fn materials_rls_isolation() {
         assert_eq!(g.rows_affected(), 1, "{table}: platform edits global");
         tx.rollback().await.unwrap();
     }
+    ctx.cleanup().await;
+}
+
+/// Inserts (as owner) one attempt with audio for `user` in `org`; returns the attempt id.
+async fn seed_attempt(ctx: &common::TestCtx, org: uuid::Uuid, user: uuid::Uuid) -> uuid::Uuid {
+    let id: uuid::Uuid = sqlx::query_scalar(
+        "INSERT INTO pronunciation_attempts
+           (organization_id, user_id, kind, target_text, target_ipa, duration_ms)
+         VALUES ($1, $2, 'word', 'think', 'θɪŋk', 900) RETURNING id",
+    )
+    .bind(org)
+    .bind(user)
+    .fetch_one(&ctx.owner)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO pronunciation_audio (attempt_id, organization_id, user_id, mime_type, data)
+         VALUES ($1, $2, $3, 'audio/wav', '\\x00'::bytea)",
+    )
+    .bind(id)
+    .bind(org)
+    .bind(user)
+    .execute(&ctx.owner)
+    .await
+    .unwrap();
+    id
+}
+
+async fn as_user(
+    ctx: &common::TestCtx,
+    org: uuid::Uuid,
+    user: uuid::Uuid,
+) -> sqlx::Transaction<'static, sqlx::Postgres> {
+    let mut tx = ctx.app.begin().await.unwrap();
+    sqlx::query("SELECT set_config('app.org_id', $1, true), set_config('app.user_id', $2, true)")
+        .bind(org.to_string())
+        .bind(user.to_string())
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+    tx
+}
+
+#[tokio::test]
+async fn attempts_rls_isolation() {
+    let Some(ctx) = common::setup().await else { return };
+    let a = ctx.create_org("Org A").await;
+    let b = ctx.create_org("Org B").await;
+    let t1 = ctx
+        .create_user("t1@a.test", "password-1", Some((a, "talent")), false)
+        .await;
+    let t2 = ctx
+        .create_user("t2@a.test", "password-2", Some((a, "talent")), false)
+        .await;
+    let t3 = ctx
+        .create_user("t3@b.test", "password-3", Some((b, "talent")), false)
+        .await;
+    seed_attempt(&ctx, a, t1).await;
+    let other = seed_attempt(&ctx, a, t2).await;
+    seed_attempt(&ctx, b, t3).await;
+
+    let mut tx = as_user(&ctx, a, t1).await;
+    for table in ["pronunciation_attempts", "pronunciation_audio"] {
+        let n: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT count(*) FROM {table}")))
+            .fetch_one(&mut *tx)
+            .await
+            .unwrap();
+        assert_eq!(n, 1, "{table} visible rows for t1");
+    }
+    let updated = sqlx::query("UPDATE pronunciation_attempts SET status = 'failed' WHERE id = $1")
+        .bind(other)
+        .execute(&mut *tx)
+        .await
+        .unwrap()
+        .rows_affected();
+    assert_eq!(updated, 0);
+    for (org, user) in [(a, t2), (b, t1)] {
+        let mut sp = tx.begin().await.unwrap();
+        let err = sqlx::query(
+            "INSERT INTO pronunciation_attempts
+               (organization_id, user_id, kind, target_text, target_ipa, duration_ms)
+             VALUES ($1, $2, 'word', 'x', 'x', 500)",
+        )
+        .bind(org)
+        .bind(user)
+        .execute(&mut *sp)
+        .await
+        .unwrap_err();
+        assert!(err.to_string().contains("row-level security"), "{err}");
+        sp.rollback().await.unwrap();
+    }
+    tx.rollback().await.unwrap();
+
+    // No context: nothing visible.
+    let n: i64 = sqlx::query_scalar("SELECT count(*) FROM pronunciation_attempts")
+        .fetch_one(&ctx.app)
+        .await
+        .unwrap();
+    assert_eq!(n, 0);
+    ctx.cleanup().await;
+}
+
+#[tokio::test]
+async fn claim_jobs_claims_each_job_once_and_reclaims_expired_leases() {
+    let Some(ctx) = common::setup().await else { return };
+    let a = ctx.create_org("Org A").await;
+    for _ in 0..6 {
+        sqlx::query("INSERT INTO jobs (organization_id, kind) VALUES ($1, 'test')")
+            .bind(a)
+            .execute(&ctx.owner)
+            .await
+            .unwrap();
+    }
+    // Two concurrent claimers (runtime role, no org context) split the queue.
+    let claim = |n: i32| {
+        let pool = ctx.app.clone();
+        async move {
+            sqlx::query_scalar::<_, uuid::Uuid>("SELECT id FROM claim_jobs($1, 60)")
+                .bind(n)
+                .fetch_all(&pool)
+                .await
+                .unwrap()
+        }
+    };
+    let (x, y) = tokio::join!(claim(4), claim(4));
+    let mut all: Vec<uuid::Uuid> = x.into_iter().chain(y).collect();
+    assert_eq!(all.len(), 6);
+    all.sort();
+    all.dedup();
+    assert_eq!(all.len(), 6, "a job was claimed twice");
+    assert!(claim(10).await.is_empty(), "leased jobs must not be reclaimed");
+
+    // Expire one lease: it is claimed again and its attempt counter grows.
+    sqlx::query("UPDATE jobs SET locked_until = now() - interval '1 second' WHERE id = $1")
+        .bind(all[0])
+        .execute(&ctx.owner)
+        .await
+        .unwrap();
+    let again: Vec<(uuid::Uuid, i32)> = sqlx::query_as("SELECT id, attempts FROM claim_jobs(10, 60)")
+        .fetch_all(&ctx.app)
+        .await
+        .unwrap();
+    assert_eq!(again, vec![(all[0], 2)]);
     ctx.cleanup().await;
 }
